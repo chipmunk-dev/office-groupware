@@ -1,0 +1,22 @@
+{
+  "name": "groupware",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "workspaces": ["apps/*", "packages/*", "tests/e2e"],
+  "scripts": {
+    "build": "npm run typecheck && npm run build --workspace @groupware/web",
+    "typecheck": "tsc -b",
+    "db:migrate": "node-pg-migrate up --migrations-dir db/migrations"
+  },
+  "dependencies": {
+    "node-pg-migrate": "^9.0.1",
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}

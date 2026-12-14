@@ -1,0 +1,64 @@
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://groupware:${POSTGRES_PASSWORD:-groupware_local}@db:5432/groupware
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: groupware
+      POSTGRES_USER: groupware
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-groupware_local}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "groupware", "-d", "groupware"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-groupware}-app
+    pull_policy: never
+    environment: *app-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["npm", "run", "db:migrate"]
+
+  app:
+    build:
+      context: .
+      target: runtime
+    image: ${COMPOSE_PROJECT_NAME:-groupware}-app
+    environment:
+      <<: *app-environment
+      LOCAL_HTTP: "true"
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    networks:
+      default:
+        aliases: [groupware-web]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  e2e:
+    profiles: ["test"]
+    build:
+      context: .
+      target: e2e
+    environment:
+      PLAYWRIGHT_BASE_URL: http://groupware-web:3000
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
