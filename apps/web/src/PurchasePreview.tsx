@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
-import { Controller, useForm } from 'react-hook-form';
+import { Alert, Button, Paper, Stack, Typography } from '@mui/material';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { purchaseDraftSchema } from '@groupware/contracts';
 import type { PurchaseDraft, PurchaseDraftInput } from '@groupware/contracts';
+
+import { PurchaseFields } from './purchases/PurchaseFields';
 
 const won = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' });
 
@@ -27,51 +29,7 @@ export default function PurchasePreview() {
           onChange={() => setPreview(undefined)}
           onSubmit={handleSubmit((draft) => setPreview(draft))}
         >
-          <Controller
-            control={control}
-            name="itemName"
-            render={({ field: { ref, ...field }, fieldState }) => (
-              <TextField {...field} inputRef={ref} id="item-name" label="품목" required
-                error={fieldState.invalid} helperText={fieldState.error?.message} />
-            )}
-          />
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-            <Controller
-              control={control}
-              name="quantity"
-              render={({ field: { ref, ...field }, fieldState }) => (
-                <TextField {...field} inputRef={ref} id="quantity" label="수량" required
-                  slotProps={{ htmlInput: { inputMode: 'numeric' } }}
-                  error={fieldState.invalid} helperText={fieldState.error?.message} />
-              )}
-            />
-            <Controller
-              control={control}
-              name="estimatedUnitPrice"
-              render={({ field: { ref, ...field }, fieldState }) => (
-                <TextField {...field} inputRef={ref} id="estimated-unit-price" label="예상 단가 (원)" required
-                  slotProps={{ htmlInput: { inputMode: 'numeric' } }}
-                  error={fieldState.invalid} helperText={fieldState.error?.message} />
-              )}
-            />
-          </Box>
-          <Controller
-            control={control}
-            name="neededOn"
-            render={({ field: { ref, ...field }, fieldState }) => (
-              <TextField {...field} inputRef={ref} id="needed-on" label="필요일" type="date" required
-                slotProps={{ inputLabel: { shrink: true } }}
-                error={fieldState.invalid} helperText={fieldState.error?.message} />
-            )}
-          />
-          <Controller
-            control={control}
-            name="reason"
-            render={({ field: { ref, ...field }, fieldState }) => (
-              <TextField {...field} inputRef={ref} id="reason" label="사유" required multiline minRows={3}
-                error={fieldState.invalid} helperText={fieldState.error?.message} />
-            )}
-          />
+          <PurchaseFields control={control} />
           <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-start' }}>입력 확인</Button>
         </Stack>
 

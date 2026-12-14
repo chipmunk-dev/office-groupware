@@ -6,11 +6,19 @@
   "engines": {
     "node": ">=24 <25"
   },
-  "workspaces": ["apps/*", "packages/*", "tests/e2e"],
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "tests/e2e"
+  ],
   "scripts": {
     "build": "npm run typecheck && npm run build --workspace @groupware/web",
     "typecheck": "tsc -b",
-    "db:migrate": "node-pg-migrate up --migrations-dir db/migrations"
+    "db:migrate": "node-pg-migrate up --migrations-dir db/migrations",
+    "db:bootstrap-admin": "node apps/api/dist/bootstrap-admin.js",
+    "test:unit": "npm run build:contracts && npm run test:unit --workspace @groupware/api",
+    "test:integration": "npm run build:contracts && npm run test:integration --workspace @groupware/api",
+    "build:contracts": "tsc -b packages/contracts"
   },
   "dependencies": {
     "node-pg-migrate": "^9.0.1",

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { createApp } from './app.js';
+import { createSessionStore } from './accounts/session.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -24,13 +25,25 @@ pool.on('error', (error) => {
 
 const webDist = fileURLToPath(new URL('../../web/dist/', import.meta.url));
 const localHttp = process.env.LOCAL_HTTP === 'true';
-const server = createApp(pool, webDist, localHttp).listen(port, '0.0.0.0', () => {
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret || Buffer.byteLength(sessionSecret) < 32) {
+  throw new Error('SESSION_SECRET must be at least 32 bytes.');
+}
+
+const sessionStore = createSessionStore(pool);
+const server = createApp(pool, webDist, {
+  localHttp,
+  trustProxy: process.env.TRUST_PROXY === '1',
+  sessionSecret,
+  sessionStore,
+}).listen(port, '0.0.0.0', () => {
   console.log(`Groupware is listening on port ${port}`);
 });
 
 function shutdown() {
   server.close(async (serverError) => {
     try {
+      await sessionStore.close();
       await pool.end();
       if (serverError) throw serverError;
     } catch (error) {

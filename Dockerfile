@@ -17,6 +17,10 @@ COPY packages/ packages/
 COPY tests/e2e/ tests/e2e/
 RUN npm run build
 
+FROM build AS api-test
+COPY db/migrations/ db/migrations/
+CMD ["sh", "-c", "npm run test:unit && npm run test:integration"]
+
 FROM dependencies AS browser
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN npm exec -- playwright install --with-deps --only-shell chromium

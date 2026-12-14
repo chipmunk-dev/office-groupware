@@ -1,11 +1,28 @@
-import express from 'express';
+import express, { Router } from 'express';
 import type { Request, Response } from 'express';
+import type session from 'express-session';
 import helmet from 'helmet';
 import type { Pool } from 'pg';
 import { extname, join } from 'node:path';
+import { createAuthRouter } from './accounts/auth-router.js';
+import { createOrganizationRouter } from './accounts/organization-router.js';
+import { loadAccount, sessionMiddleware } from './accounts/session.js';
+import { createPurchaseRouter } from './purchases/purchase-router.js';
+import { createLeaveRouter } from './leave/leave-router.js';
+import { createWorkRouter } from './work-router.js';
+import { apiErrorHandler } from './http-error.js';
 
-export function createApp(pool: Pool, webDist: string, localHttp = false) {
+type AppOptions = {
+  localHttp?: boolean;
+  trustProxy?: boolean;
+  sessionSecret: string;
+  sessionStore: session.Store;
+};
+
+export function createApp(pool: Pool, webDist: string, options: AppOptions) {
   const app = express();
+  const { localHttp = false } = options;
+  if (options.trustProxy) app.set('trust proxy', 1);
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
@@ -25,9 +42,24 @@ export function createApp(pool: Pool, webDist: string, localHttp = false) {
   }
 
   app.get(['/healthz', '/api/healthz'], healthCheck);
+  const api = Router();
+  api.use((_request, response, next) => {
+    response.set('Cache-Control', 'no-store');
+    next();
+  });
+  api.use(sessionMiddleware(options.sessionStore, options.sessionSecret, localHttp));
+  api.use(loadAccount(pool));
+  api.use(express.json({ limit: '16kb' }));
+  api.use(createAuthRouter(pool, localHttp));
+  api.use(createWorkRouter(pool));
+  api.use('/leave', createLeaveRouter(pool));
+  api.use('/purchases', createPurchaseRouter(pool));
+  api.use('/operator', createOrganizationRouter(pool));
+  app.use('/api', api);
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: { code: 'NOT_FOUND', message: 'API 경로를 찾을 수 없습니다.' } });
   });
+  app.use('/api', apiErrorHandler);
 
   app.use(express.static(webDist, { index: false }));
   app.get('/{*path}', (request, response, next) => {

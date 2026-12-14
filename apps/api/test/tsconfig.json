@@ -1,0 +1,14 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": true,
+    "module": "NodeNext",
+    "types": ["node"]
+  },
+  "include": ["unit", "integration"],
+  "references": [
+    { "path": ".." },
+    { "path": "../../../packages/contracts" }
+  ]
+}

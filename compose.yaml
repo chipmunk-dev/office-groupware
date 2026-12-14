@@ -33,6 +33,7 @@ services:
     environment:
       <<: *app-environment
       LOCAL_HTTP: "true"
+      SESSION_SECRET: ${SESSION_SECRET:-development-only-groupware-session-secret}
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
     networks:
@@ -58,6 +59,17 @@ services:
       PLAYWRIGHT_BASE_URL: http://groupware-web:3000
     depends_on:
       app:
+        condition: service_healthy
+
+  api-test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: api-test
+    environment:
+      TEST_DATABASE_URL: postgresql://groupware:${POSTGRES_PASSWORD:-groupware_local}@db:5432/groupware
+    depends_on:
+      db:
         condition: service_healthy
 
 volumes:
