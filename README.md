@@ -18,7 +18,7 @@
 
 ## 현재 구현 범위
 
-1단계에서 PostgreSQL 초기 마이그레이션, Express API, React 화면, 구매 신청서 입력 검증 및 Playwright 검사를 제공합니다. 구매 신청서 미리보기는 브라우저에서 동작합니다. 로그인, 결재, 구매 기록 저장은 후속 단계에서 구현합니다.
+로그인과 로그아웃, 역할별 화면, 부서 및 직원 계정 관리를 제공합니다. 팀장은 소속 부서의 활성 구성원을 확인할 수 있습니다. 직원이 비품 구매를 신청하면 지정 팀장이 결재하고, 구매 권한을 가진 운영 담당자가 실제 구매일과 금액을 기록합니다. 휴가 승인 시 잔액을 차감하고, 승인된 휴가는 팀 일정에 표시합니다. 역할별 내 업무와 전사·부서 공지도 제공합니다.
 
 ## 로컬 실행
 
@@ -30,14 +30,15 @@ docker compose up --build --wait
 ```
 
 - [홈 화면](http://localhost:3000/)
+- [로그인](http://localhost:3000/login)
 - [구매 신청서 미리보기](http://localhost:3000/requests/purchase/new)
 - [헬스 체크](http://localhost:3000/healthz)
 
 ```bash
-docker compose run --rm --build e2e
+bash tests/e2e/verify-accounts.sh
 ```
 
-Compose 설정, 타입 검사, 마이그레이션, 볼륨 보존 검증 절차는 [로컬 실행 및 검증](docs/local-development.md)에 있습니다.
+초기 운영 계정 생성, Compose 설정 및 테스트 재현 방법은 [로컬 실행 및 검증](docs/local-development.md)에 있습니다. 역할별 권한과 조직 ERD는 [로그인과 조직 권한](docs/organization-and-access.md)에, 결재 상태도와 API·데모 절차는 [비품 구매와 전자결재](docs/purchase-approvals.md)에 있습니다. [휴가·내 업무·공지](docs/leave-work-and-notices.md)에서 잔액 차감과 취소 규칙, 공개 범위를 확인할 수 있습니다.
 
 ## 저장소 구성
 

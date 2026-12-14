@@ -23,12 +23,29 @@ docker compose ps --all
 | --- | --- | --- |
 | `APP_PORT` | `3000` | 호스트에서 열리는 포트입니다. 앱은 로컬 루프백에 바인딩됩니다. |
 | `POSTGRES_PASSWORD` | `groupware_local` | 로컬 PostgreSQL 초기화에 사용하는 비밀번호입니다. 이 예시는 로컬 전용입니다. |
+| `SESSION_SECRET` | 로컬 예시 값 | 세션 쿠키 서명에 사용합니다. 운영 환경에서는 무작위로 생성한 비밀값을 별도로 지정합니다. |
 
 Compose는 로컬 비밀번호를 `DATABASE_URL`에 넣습니다. 값을 바꿀 때는 URL에서 그대로 쓸 수 있는 문자(영문, 숫자, `-`, `_`)로 구성하세요. 이미 초기화된 볼륨의 DB 비밀번호는 .env 값을 바꿔도 자동으로 변경되지 않습니다. Compose 밖에서는 실행 환경에서 `DATABASE_URL`과 필요한 경우 `PORT`를 지정합니다.
 
 로컬 Compose는 `LOCAL_HTTP=true`를 설정합니다. 브라우저가 HTTP로 제공되는 스크립트를 HTTPS로 바꾸지 않도록 Helmet의 `upgrade-insecure-requests` 지시어를 생략합니다. HTTPS 배포에서는 이 변수를 지정하지 않으면 Helmet 기본 지시어가 적용됩니다.
 
-DB가 준비되면 `migrate` 서비스가 먼저 실행됩니다. 종료 코드가 0이면 앱을 시작합니다. 첫 마이그레이션은 조직 기능에서 사용할 `departments` 테이블을 만들고, 적용 이력은 `pgmigrations`에 기록됩니다. PostgreSQL 18의 이름 있는 볼륨은 `/var/lib/postgresql`에 연결합니다. [PostgreSQL 공식 Docker 이미지 문서](https://hub.docker.com/_/postgres)
+DB가 준비되면 `migrate` 서비스가 먼저 실행됩니다. 종료 코드가 0이면 앱을 시작합니다. 마이그레이션으로 부서, 직원, 세션, 전자결재 및 구매 테이블을 만들고 적용 이력은 `pgmigrations`에 기록합니다. PostgreSQL 18의 이름 있는 볼륨은 `/var/lib/postgresql`에 연결합니다. [PostgreSQL 공식 Docker 이미지 문서](https://hub.docker.com/_/postgres)
+
+## 첫 운영 담당자 생성
+
+빈 DB에는 계정이 없습니다. 앱을 기동한 뒤 Ubuntu 터미널에서 아래 명령을 실행합니다.
+
+```bash
+read -r -p '운영 담당자 이메일 ' BOOTSTRAP_ADMIN_EMAIL
+read -rs -p '운영 담당자 비밀번호 ' BOOTSTRAP_ADMIN_PASSWORD
+printf '\n'
+export BOOTSTRAP_ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD
+docker compose run --no-deps --rm -T \
+  -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_PASSWORD app npm run db:bootstrap-admin
+unset BOOTSTRAP_ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD
+```
+
+비밀번호는 12~128자를 사용합니다. 운영 담당자 계정이 없는 DB에서만 생성 명령이 동작합니다. [로그인](http://localhost:3000/login) 후 **조직 관리**에서 부서와 계정을 생성할 수 있습니다.
 
 ## 브라우저와 API 확인
 
@@ -47,6 +64,14 @@ docker compose run --rm --build e2e
 ```
 
 앱 빌드는 `npm ci`, `npm run typecheck`(`tsc -b`), Vite 빌드를 실행합니다. 폼 입력 타입은 문자열이며 Zod 검증을 통과한 수량과 단가는 숫자로 변환됩니다. Playwright는 Docker의 Chromium에서 홈의 서버 상태, 폼 오류 및 확인 결과, React 경로 새로고침, JSON 404를 검사합니다.
+
+## 로그인·조직·전자결재·휴가 검증
+
+```bash
+bash tests/e2e/verify-accounts.sh
+```
+
+고유한 Compose 프로젝트를 만들고 검증용 운영 계정을 생성한 뒤 Vitest, 실제 PostgreSQL을 사용하는 Supertest, Playwright를 실행합니다. 브라우저에서 권한별 조직 관리와 비활성화 흐름을 확인하고, 직원의 구매 신청부터 팀장 승인과 구매 완료까지 실행합니다. 휴가 부여·승인·취소·잔액 복구, 팀 일정 및 부서 공지도 검사합니다. 기본 포트 `43122`는 `ACCOUNTS_TEST_PORT`로 변경할 수 있습니다.
 
 ## 빈 DB 마이그레이션 및 볼륨 보존 재현
 
@@ -100,3 +125,45 @@ unset COMPOSE_PROJECT_NAME APP_PORT
 | Playwright Chromium | 구매 폼 검증, React 경로 새로고침, 없는 API 경로의 JSON 404까지 3건 통과 |
 
 첫 브라우저 검사에서는 로컬 HTTP에서 React 화면이 렌더링되지 않았습니다. 로컬 Compose의 CSP 설정을 조정한 뒤 위 검증을 다시 실행해 통과했습니다.
+
+## 2단계 검증 결과
+
+먼저 프로젝트 내부 검증용 Node.js 24.24.0, PostgreSQL 18.7, Chromium으로 검사했습니다. 이후 일반 WSL 2 Ubuntu 터미널에서 `bash tests/e2e/verify-accounts.sh`를 실행해 전체 Compose 검증도 통과했습니다. 앱과 DB 기동, 마이그레이션, 초기 운영 계정 생성 후 API 및 브라우저 테스트 이미지를 빌드해 실행했습니다.
+
+| 명령 | 결과 |
+| --- | --- |
+| `npm run build` | TypeScript 타입 검사 및 React 프로덕션 빌드 통과 |
+| `npm run db:migrate` | 빈 DB에서 마이그레이션 적용 및 재실행 확인 |
+| `npm run db:bootstrap-admin` | 초기 운영 계정 생성 성공 |
+| `npm run test:unit` | Vitest 2건 통과 |
+| `npm run test:integration` | 실제 PostgreSQL에서 Supertest 4건 통과. 기존 부서 데이터 보존, 세션 교체, 역할별 허용·거부, 비활성화 및 재활성화 후 이전 세션 차단 확인 |
+| `npm test --workspace @groupware/e2e` | Chromium 4건 통과. 1단계 검사 3건과 2단계 조직 관리 브라우저 시나리오 1건 |
+| `bash tests/e2e/verify-accounts.sh` | Compose에서 Vitest 2건, Supertest 4건, Playwright 4건 통과. 검사 후 검증 프로젝트의 앱과 DB 종료 |
+
+## 3단계 검증 결과
+
+먼저 프로젝트 전용 Node.js 24, PostgreSQL 18.7, Chromium에서 검사했습니다. 이후 일반 WSL 2 Ubuntu 터미널에서 `bash tests/e2e/verify-accounts.sh`를 실행해 Docker Compose에서도 전체 검증을 통과했습니다.
+
+| 명령 | 결과 |
+| --- | --- |
+| `npm run build` | TypeScript 타입 검사 및 React 프로덕션 빌드 통과 |
+| `npm run db:migrate` | 빈 DB의 마이그레이션 및 재실행 통과. 통합 검사에서 기존 운영 계정이 유지되고 구매 권한 기본값이 비활성임을 확인 |
+| `npm run test:unit` | Vitest 5건 통과 |
+| `npm run test:integration` | 실제 PostgreSQL에서 Supertest 7건 통과. 자기 결재, 타 부서 결재와 예전 버전의 승인 차단, 반려 이력 보존, 동시 구매 완료 요청 중 1건만 저장 확인 |
+| `npm test --workspace @groupware/e2e` | Chromium 5건 통과. 직원 신청, 팀장 승인, 구매 담당자 완료, 작성자의 실제 금액 및 이력 확인 포함 |
+| `docker compose --profile test config --quiet` | Compose 설정 검사 통과 |
+| `bash tests/e2e/verify-accounts.sh` | Compose에서 API·브라우저 테스트 이미지 빌드 성공. Vitest 5건, Supertest 7건, Playwright 5건 통과. 검증 프로젝트의 앱과 DB 정상 종료 |
+
+## 4단계 검증 결과
+
+먼저 프로젝트 전용 Node.js 24, PostgreSQL 18.7, Chromium에서 검사했습니다. 이후 일반 WSL 2 Ubuntu 터미널에서 `bash tests/e2e/verify-accounts.sh`를 실행해 Docker Compose에서도 전체 검증을 통과했습니다.
+
+| 명령 | 결과 |
+| --- | --- |
+| `npm run build` | TypeScript 타입 검사 및 React 프로덕션 빌드 통과 |
+| `npm run db:migrate` | 새 DB에 마이그레이션 적용 및 두 번째 실행 시 추가 변경 없음 확인 |
+| `npm run test:unit` | Vitest 8건 통과. 한국 날짜 경계와 평일 계산 포함 |
+| `npm run test:integration` | 실제 PostgreSQL에서 Supertest 11건 통과. 동일 문서와 서로 다른 문서의 승인 경쟁에서 각각 독립 연결 두 개의 잠금 대기 확인. 잔액 차감·복구, 휴가 중복, 시작 후 취소 차단 및 부서 공지 범위 확인 |
+| `npm test --workspace @groupware/e2e` | Chromium 6건 통과. 휴가 부여·신청·승인·팀 일정·취소·잔액 복구와 부서 공지 포함 |
+| `docker compose --profile test config --quiet` | Compose 설정 검사 통과 |
+| `bash tests/e2e/verify-accounts.sh` | Compose에서 API·브라우저 테스트 이미지 빌드 성공. Vitest 8건, Supertest 11건, Playwright 6건 통과. 검증 프로젝트의 앱과 DB 정상 종료 |
