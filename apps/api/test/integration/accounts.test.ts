@@ -134,6 +134,22 @@ test('로그인에서 세션과 CSRF 토큰이 교체되고 로그아웃 시 저
   await request(app).get('/api/me').set('Cookie', signedIn.cookie).expect(401);
 });
 
+test('데모 버튼은 비활성 가상 계정의 세션을 만들 수 없다', async () => {
+  await pool.query(
+    `INSERT INTO employees (email, name, department_id, role, password_hash, active)
+     SELECT 'employee@portfolio.example', '데모 직원', department_id, role, password_hash, false
+     FROM employees WHERE id = $1`,
+    [employeeId],
+  );
+  const demo = createApp(pool, webDist, { localHttp: true, demoMode: true, sessionSecret, sessionStore: store });
+  const agent = request.agent(demo);
+  const session = await agent.get('/api/auth/session').expect(200);
+  await agent.post('/api/auth/demo-login').set('X-CSRF-Token', session.body.csrfToken as string)
+    .send({ account: 'employee' }).expect(403)
+    .expect((response) => expect(response.body.error.code).toBe('DEMO_ACCOUNT_UNAVAILABLE'));
+  await agent.get('/api/me').expect(401);
+});
+
 test('역할별 경로를 제한하고 팀장에게 자기 부서의 구성원만 반환한다', async () => {
   await request(app).get('/api/operator/employees').expect(401);
   const employee = await signIn(accounts.employee);

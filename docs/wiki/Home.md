@@ -11,4 +11,4 @@
 7. [테스트 재현](Testing.md)
 8. [배포와 복구](Deployment-and-Recovery.md)
 
-소스와 개발 문서는 [프로젝트 저장소](https://github.com/chipmunk-dev/office-groupware)에 있습니다. 공개 데모 주소와 계정은 배포가 완료되면 README에서 안내합니다.
+공개 데모의 로그인 화면에서 직원·팀장·구매 담당자 중 하나를 선택해 구매 흐름을 체험할 수 있습니다. 역할별 절차는 프로젝트 README에 있습니다. [공개 데모 로그인](https://office-groupware.onrender.com/login) · [프로젝트 README](https://github.com/chipmunk-dev/office-groupware#readme)

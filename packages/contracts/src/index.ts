@@ -1,5 +1,6 @@
 export {
   createEmployeeSchema,
+  demoLoginSchema,
   departmentSchema,
   loginSchema,
   roleSchema,

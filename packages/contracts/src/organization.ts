@@ -13,6 +13,10 @@ export const loginSchema = z.strictObject({
   password: z.string().min(1, '비밀번호를 입력해 주세요.').max(128),
 });
 
+export const demoLoginSchema = z.strictObject({
+  account: z.enum(['employee', 'manager', 'buyer']),
+});
+
 export const departmentSchema = z.strictObject({
   name: z.string().trim().min(1, '부서 이름을 입력해 주세요.').max(80),
 });

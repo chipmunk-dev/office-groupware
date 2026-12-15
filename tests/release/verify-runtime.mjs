@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout } from 'node:timers/promises';
 
-const [previous, candidate, demo, operatorEmail, password] = process.argv.slice(2);
+const [previous, candidate, demo, demoBrowser, operatorEmail, password] = process.argv.slice(2);
 const http = (url, path, options) => fetch(new URL(path, url), { ...options, signal: AbortSignal.timeout(3000) });
 
 async function waitUntilHealthy(url) {
@@ -39,6 +39,7 @@ function client(url, forwardedHttps = false) {
         if (forwardedHttps) assert.match(setCookie, /; Secure(?:;|$)/);
         cookie = setCookie.split(';')[0];
       }
+      if (status === 204) return;
       const result = await response.json();
       if (result.csrfToken) token = result.csrfToken;
       if (result.user) signedIn = result.user;
@@ -47,6 +48,14 @@ function client(url, forwardedHttps = false) {
     async login(email) {
       await this.exchange('/api/auth/session');
       return this.exchange('/api/auth/login', { method: 'POST', body: { email, password } });
+    },
+    async demoLogin(account) {
+      const initial = await this.exchange('/api/auth/session');
+      assert.equal(initial.demoLoginEnabled, true);
+      const { cookie, token } = this.session;
+      await this.exchange('/api/auth/demo-login', { method: 'POST', body: { account } });
+      assert.notEqual(this.session.cookie, cookie);
+      assert.notEqual(this.session.token, token);
     },
   };
 }
@@ -59,7 +68,7 @@ const draft = {
   reason: 'Release test',
 };
 
-await Promise.all([previous, candidate, demo].map(waitUntilHealthy));
+await Promise.all([previous, candidate, demo, demoBrowser].map(waitUntilHealthy));
 
 const oldClient = client(previous);
 await oldClient.login(operatorEmail);
@@ -67,6 +76,8 @@ const { id } = await oldClient.exchange('/api/purchases', { method: 'POST', body
 const newClient = client(candidate);
 newClient.reuse(oldClient.session);
 assert.equal((await newClient.exchange('/api/me')).user.email, operatorEmail);
+assert.equal((await newClient.exchange('/api/auth/session')).demoLoginEnabled, false);
+await newClient.exchange('/api/auth/demo-login', { method: 'POST', body: { account: 'buyer' }, status: 404 });
 assert.equal((await newClient.exchange(`/api/purchases/${id}`)).purchase.quantity, 1);
 await newClient.exchange(`/api/purchases/${id}`, { method: 'PATCH', body: { ...draft, quantity: 2, version: 1 } });
 assert.equal((await oldClient.exchange(`/api/purchases/${id}`)).purchase.quantity, 2);
@@ -83,11 +94,21 @@ assert.ok(asset);
 assert.equal((await http(demo, asset)).status, 200);
 
 const [staff, manager, buyer] = [client(demo, true), client(demo, true), client(demo, true)];
+const anonymous = client(demo, true);
+await anonymous.exchange('/api/auth/demo-login', { method: 'POST', body: { account: 'buyer' }, status: 403 });
+await anonymous.exchange('/api/auth/session');
+await anonymous.exchange('/api/auth/demo-login', { method: 'POST', body: { account: 'operator' }, status: 400 });
+await anonymous.exchange('/api/auth/demo-login', {
+  method: 'POST', body: { account: 'buyer', email: operatorEmail }, status: 400,
+});
 await Promise.all([
-  staff.login('employee@portfolio.example'),
-  manager.login('manager@portfolio.example'),
-  buyer.login('buyer@portfolio.example'),
+  staff.demoLogin('employee'),
+  manager.demoLogin('manager'),
+  buyer.demoLogin('buyer'),
 ]);
+assert.equal(staff.user.email, 'employee@portfolio.example');
+assert.equal(manager.user.email, 'manager@portfolio.example');
+assert.equal(buyer.user.email, 'buyer@portfolio.example');
 
 assert.equal((await buyer.exchange('/api/auth/session')).managementEnabled, false);
 await buyer.exchange('/api/operator/employees', { status: 403 });
@@ -102,4 +123,9 @@ await manager.exchange(actionPath, { method: 'POST', body: { action: 'approve', 
 await buyer.exchange(actionPath, { method: 'POST', body: { action: 'complete', version: 3, purchasedOn: '2099-03-04', actualAmount: 190000 } });
 const completed = await staff.exchange(`/api/purchases/${requested.id}`);
 assert.equal(completed.purchase.completion.actualAmount, 190000);
-console.log('Demo purchase workflow passed with Secure cookies, SPA and API routing, and management restrictions');
+const loggedOut = buyer.session;
+await buyer.exchange('/api/auth/logout', { method: 'POST', status: 204 });
+const replay = client(demo, true);
+replay.reuse(loggedOut);
+await replay.exchange('/api/me', { status: 401 });
+console.log('Demo role login and purchases passed with Secure cookies, CSRF and management restrictions');

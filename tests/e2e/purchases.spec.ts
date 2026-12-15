@@ -4,46 +4,62 @@ import { randomBytes } from 'node:crypto';
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL;
 const adminPassword = process.env.E2E_ADMIN_PASSWORD;
+const publicDemo = process.env.E2E_PUBLIC_DEMO === 'true';
 const fixturePassword = 'browser-purchase-password';
+const demoButtons = {
+  employee: '직원으로 체험하기',
+  manager: '팀장으로 체험하기',
+  operator: '구매 담당자로 체험하기',
+};
 
-async function signIn(page: Page, email: string) {
+async function signIn(page: Page, role: keyof typeof demoButtons, suffix: string) {
   await page.goto('/login');
-  await page.getByLabel('이메일').fill(email);
-  await page.getByLabel('비밀번호').fill(fixturePassword);
-  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  if (publicDemo) {
+    const button = page.getByRole('button', { name: demoButtons[role] });
+    await expect(button).toBeVisible();
+    await expect(page.getByLabel('이메일')).toHaveCount(0);
+    await expect(page.getByLabel('비밀번호')).toHaveCount(0);
+    await button.click();
+  } else {
+    await page.getByLabel('이메일').fill(`${role}-${suffix}@example.test`);
+    await expect(page.getByRole('button', { name: demoButtons[role] })).toHaveCount(0);
+    await page.getByLabel('비밀번호').fill(fixturePassword);
+    await page.getByRole('button', { name: '로그인', exact: true }).click();
+  }
   await expect(page.getByRole('link', { name: '비품 구매', exact: true })).toBeVisible();
 }
 
 test('직원이 신청하고 팀장이 승인하면 구매 담당자가 완료하며 작성자가 결과를 확인한다', async ({ request, browser, baseURL }) => {
-  test.skip(!adminEmail || !adminPassword, '검증용 운영 담당자 계정이 필요합니다.');
-  if (!adminEmail || !adminPassword) return;
-  const token = (await (await request.get('/api/auth/session')).json()).csrfToken as string;
-  const login = await request.post('/api/auth/login', {
-    headers: { 'X-CSRF-Token': token }, data: { email: adminEmail, password: adminPassword },
-  });
-  expect(login.ok()).toBe(true);
-  const headers = { 'X-CSRF-Token': (await login.json()).csrfToken as string };
+  test.skip(!publicDemo && (!adminEmail || !adminPassword), '검증용 운영 담당자 계정이 필요합니다.');
   const suffix = randomBytes(4).toString('hex');
-  const dept = await request.post('/api/operator/departments', { headers, data: { name: `구매 검증 ${suffix}` } });
-  expect(dept.status()).toBe(201);
-  const { id: departmentId } = (await dept.json()).department as { id: number };
-  const roles = ['employee', 'manager', 'operator'] as const;
-  for (const role of roles) {
-    const created = await request.post('/api/operator/employees', {
-      headers, data: {
-        departmentId, name: `구매 검증 ${role}`, email: `${role}-${suffix}@example.test`,
-        role, active: true, password: fixturePassword, canPurchase: role === 'operator',
-      },
+  if (!publicDemo) {
+    const token = (await (await request.get('/api/auth/session')).json()).csrfToken as string;
+    const login = await request.post('/api/auth/login', {
+      headers: { 'X-CSRF-Token': token }, data: { email: adminEmail, password: adminPassword },
     });
-    expect(created.status()).toBe(201);
+    expect(login.ok()).toBe(true);
+    const headers = { 'X-CSRF-Token': (await login.json()).csrfToken as string };
+    const dept = await request.post('/api/operator/departments', { headers, data: { name: `구매 검증 ${suffix}` } });
+    expect(dept.status()).toBe(201);
+    const { id: departmentId } = (await dept.json()).department as { id: number };
+    const roles = ['employee', 'manager', 'operator'] as const;
+    for (const role of roles) {
+      const created = await request.post('/api/operator/employees', {
+        headers, data: {
+          departmentId, name: `구매 검증 ${role}`, email: `${role}-${suffix}@example.test`,
+          role, active: true, password: fixturePassword, canPurchase: role === 'operator',
+        },
+      });
+      expect(created.status()).toBe(201);
+    }
   }
 
   const employee = await browser.newPage({ baseURL });
   const manager = await browser.newPage({ baseURL });
   const buyer = await browser.newPage({ baseURL });
-  const itemName = `업무용 모니터 ${suffix}`;
+  const itemName = `${publicDemo ? '공개 데모 검증용' : '업무용'} 모니터 ${suffix}`;
   try {
-    await signIn(employee, `employee-${suffix}@example.test`);
+    await signIn(employee, 'employee', suffix);
     await employee.getByRole('link', { name: '비품 구매', exact: true }).click();
     await employee.getByRole('link', { name: '새 구매 신청' }).click();
     await employee.getByLabel('품목').fill(itemName);
@@ -55,13 +71,14 @@ test('직원이 신청하고 팀장이 승인하면 구매 담당자가 완료�
     await employee.getByRole('button', { name: '결재 요청' }).click();
     await expect(employee.getByText('결재 대기', { exact: true }).first()).toBeVisible();
 
-    await signIn(manager, `manager-${suffix}@example.test`);
+    await signIn(manager, 'manager', suffix);
     await manager.getByRole('link', { name: '비품 구매', exact: true }).click();
     await manager.getByRole('link', { name: itemName }).click();
     await manager.getByRole('button', { name: '승인', exact: true }).click();
     await expect(manager.getByText('구매 처리 대기')).toBeVisible();
 
-    await signIn(buyer, `operator-${suffix}@example.test`);
+    await signIn(buyer, 'operator', suffix);
+    if (publicDemo) await expect(buyer.getByRole('link', { name: '조직 관리' })).toHaveCount(0);
     await buyer.getByRole('link', { name: '비품 구매', exact: true }).click();
     await buyer.getByRole('link', { name: itemName }).click();
     await buyer.getByRole('button', { name: '구매 완료', exact: true }).click();

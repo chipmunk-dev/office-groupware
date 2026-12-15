@@ -4,8 +4,9 @@ API는 `/api` 아래에서 JSON을 반환합니다. 서버 확인은 `GET /healt
 
 | 경로 | 메서드 | 기능 |
 | --- | --- | --- |
-| `/api/auth/session` | GET | 사용자 및 세션 CSRF 토큰 |
+| `/api/auth/session` | GET | 사용자, 세션 CSRF 토큰, 체험 로그인 활성 여부 |
 | `/api/auth/login`, `/api/auth/logout` | POST | 로그인 및 로그아웃 |
+| `/api/auth/demo-login` | POST | 데모 모드에서만 `account` 값 `employee`, `manager`, `buyer`로 지정된 활성 가상 계정에 로그인. 세션과 CSRF 토큰 교체 |
 | `/api/me`, `/api/team`, `/api/work` | GET | 계정, 팀 구성원, 업무 요약 |
 | `/api/operator/departments`, `/api/operator/employees` | GET, POST | 조직 조회·생성 |
 | `/api/operator/departments/:id`, `/api/operator/employees/:id` | PATCH | 조직 변경 |

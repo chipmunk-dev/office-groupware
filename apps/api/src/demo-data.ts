@@ -2,11 +2,12 @@ import type { Pool, PoolClient, Client } from 'pg';
 import { withEmployeeWrite } from './accounts/employee-write.js';
 import { hashPassword } from './accounts/password.js';
 
-const demoAccounts = [
-  { email: 'employee@portfolio.example', name: '데모 직원', role: 'employee', canPurchase: false },
-  { email: 'manager@portfolio.example', name: '데모 팀장', role: 'manager', canPurchase: false },
-  { email: 'buyer@portfolio.example', name: '데모 구매 담당자', role: 'operator', canPurchase: true },
-] as const;
+export const demoLoginAccounts = {
+  employee: { email: 'employee@portfolio.example', name: '데모 직원', role: 'employee', canPurchase: false },
+  manager: { email: 'manager@portfolio.example', name: '데모 팀장', role: 'manager', canPurchase: false },
+  buyer: { email: 'buyer@portfolio.example', name: '데모 구매 담당자', role: 'operator', canPurchase: true },
+} as const;
+const demoAccounts = Object.values(demoLoginAccounts);
 
 type AccountRecord = { email: string; role: string; canPurchase: boolean; active: boolean };
 
@@ -35,5 +36,21 @@ export async function seedDemoAccounts(pool: Pool, password: string) {
       );
     }
     return true;
+  });
+}
+
+export async function resetDemoAccountPasswords(pool: Pool, password: string) {
+  const hashes = await Promise.all(demoAccounts.map(() => hashPassword(password)));
+  await withEmployeeWrite(pool, async (client) => {
+    if (!(await checkDemoAccounts(client))) throw new Error('먼저 가상 데모 계정 3개를 생성해 주세요.');
+
+    for (const [index, account] of demoAccounts.entries()) {
+      await client.query(
+        `UPDATE public.employees
+         SET password_hash = $1, session_version = session_version + 1
+         WHERE email = $2`,
+        [hashes[index], account.email],
+      );
+    }
   });
 }
