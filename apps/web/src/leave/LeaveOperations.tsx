@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { leaveGrantSchema } from '@groupware/contracts';
 import type { z } from 'zod';
 import { apiRequest, errorMessage, useSession } from '../accounts/api';
+import { PageHeading } from '../WorkspaceUi';
 
 type CalendarEntry = { id: number; employeeName: string; startsOn: string; endsOn: string };
 type Balance = { id: number; name: string; email: string; departmentName: string; days: number };
@@ -24,7 +25,7 @@ export function LeaveCalendar() {
   });
   return (
     <Stack spacing={2}>
-      <Typography component="h1" variant="h4">팀 휴가 일정</Typography>
+      <PageHeading title="팀 휴가 일정" description="선택한 달의 승인된 휴가를 확인합니다." />
       <TextField id="calendar-month" type="month" label="조회 월" value={month || query.data?.month || ''}
         slotProps={{ inputLabel: { shrink: true } }} onChange={(event) => setMonth(event.target.value)} sx={{ alignSelf: 'start' }} />
       {query.isError && <Alert severity="error">{errorMessage(query.error)}</Alert>}
@@ -66,7 +67,7 @@ export function LeaveBalances() {
 
   return (
     <Stack spacing={2}>
-      <Typography component="h1" variant="h4">휴가 일수 부여</Typography>
+      <PageHeading title="휴가 일수 부여" description="직원별 잔여 휴가를 확인하고 사용 가능한 일수를 추가합니다." />
       {query.isError && <Alert severity="error">{errorMessage(query.error)}</Alert>}
       {grant.isError && <Alert severity="error">{errorMessage(grant.error)}</Alert>}
       {grant.isSuccess && <Alert severity="success">휴가 일수를 부여했습니다.</Alert>}

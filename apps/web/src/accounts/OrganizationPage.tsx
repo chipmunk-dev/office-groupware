@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, errorMessage, roleLabels, sessionKey, useSession } from './api';
 import type { Department, Employee } from './api';
 import { DepartmentDialog, EmployeeDialog } from './OrganizationDialogs';
+import { PageHeading } from '../WorkspaceUi';
 
 type Dialog = { kind: 'department'; department?: Department } | { kind: 'employee'; employee?: Employee };
 
@@ -41,7 +42,7 @@ export function OrganizationPage() {
 
   return (
     <Stack spacing={4}>
-      <Typography component="h1" variant="h4">조직 관리</Typography>
+      <PageHeading title="조직 관리" description="부서와 직원 계정을 관리하고 역할과 구매 권한을 설정합니다." />
       <Stack component="section" spacing={1.5}>
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Typography component="h2" variant="h6">부서</Typography>

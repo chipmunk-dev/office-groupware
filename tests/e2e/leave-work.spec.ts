@@ -63,7 +63,7 @@ test('휴가 부여·신청·승인·팀 일정·취소와 부서 공지를 브�
     await expect(page.getByText('공지를 게시했습니다.')).toBeVisible();
 
     await signIn(employee, employeeEmail, password);
-    await expect(employee.getByText('잔여 휴가 5일')).toBeVisible();
+    await expect(employee.getByRole('group', { name: '잔여 휴가' })).toContainText('5일');
     await employee.getByRole('link', { name: '공지', exact: true }).click();
     await expect(employee.getByRole('heading', { name: title })).toBeVisible();
     await employee.getByRole('link', { name: '휴가', exact: true }).click();
@@ -77,14 +77,14 @@ test('휴가 부여·신청·승인·팀 일정·취소와 부서 공지를 브�
     const documentUrl = employee.url();
 
     await signIn(manager, managerEmail, password);
-    await expect(manager.getByText('결재 대기 1건')).toBeVisible();
+    await expect(manager.getByRole('group', { name: '결재 대기' })).toContainText('1건');
     await manager.getByRole('link', { name: '휴가 결재' }).click();
     await manager.getByRole('link', { name: '2099-03-05 ~ 2099-03-06' }).click();
     await manager.getByRole('button', { name: '승인', exact: true }).click();
     await expect(manager.getByText('2일 차감')).toBeVisible();
 
     await employee.getByRole('link', { name: '홈', exact: true }).click();
-    await expect(employee.getByText('잔여 휴가 3일')).toBeVisible();
+    await expect(employee.getByRole('group', { name: '잔여 휴가' })).toContainText('3일');
     await employee.getByRole('link', { name: '휴가', exact: true }).click();
     await employee.getByRole('link', { name: '팀 휴가 일정' }).click();
     await employee.getByLabel('조회 월').fill('2099-03');
@@ -95,7 +95,7 @@ test('휴가 부여·신청·승인·팀 일정·취소와 부서 공지를 브�
     await expect(page.getByText('2일 복구')).toBeVisible();
     await employee.reload();
     await employee.getByRole('link', { name: '홈', exact: true }).click();
-    await expect(employee.getByText('잔여 휴가 5일')).toBeVisible();
+    await expect(employee.getByRole('group', { name: '잔여 휴가' })).toContainText('5일');
   } finally {
     await Promise.all([employee.close(), manager.close()]);
   }

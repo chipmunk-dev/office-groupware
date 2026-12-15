@@ -4,6 +4,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest, errorMessage, roleLabels, useSession } from './api';
 import type { Team } from './api';
+import { PageHeading } from '../WorkspaceUi';
 
 export function TeamPage() {
   const session = useSession();
@@ -15,7 +16,7 @@ export function TeamPage() {
 
   return (
     <Stack spacing={2}>
-      <Typography component="h1" variant="h4">내 부서</Typography>
+      <PageHeading title="내 부서" description="소속 부서의 활성 구성원과 역할을 확인합니다." />
       {team.isPending && <Typography role="status">부서 정보를 불러오는 중</Typography>}
       {team.isError && <Alert severity="error">{errorMessage(team.error)}</Alert>}
       {team.data && (

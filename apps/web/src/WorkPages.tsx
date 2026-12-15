@@ -8,6 +8,7 @@ import { noticeSchema } from '@groupware/contracts';
 import type { z } from 'zod';
 import { apiRequest, errorMessage, useSession } from './accounts/api';
 import type { Department } from './accounts/api';
+import { PageHeading } from './WorkspaceUi';
 
 type Notice = { id: number; title: string; body: string; createdAt: string; departmentName: string | null; authorName: string };
 const koreanDate = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium' });
@@ -64,20 +65,24 @@ export function Notices() {
   });
   return (
     <Stack spacing={3}>
-      <Typography component="h1" variant="h4">공지</Typography>
+      <PageHeading title="공지" description="회사와 내 부서에 게시된 소식을 확인합니다." />
       {session.data?.user?.role === 'operator' && session.data.managementEnabled && <NoticeForm refresh={() => { void queryClient.invalidateQueries({ queryKey }); }} />}
       {query.isPending && <Typography role="status">공지를 불러오는 중</Typography>}
       {query.isError && <Alert severity="error">{errorMessage(query.error)}</Alert>}
-      {query.data?.notices.length === 0 && <Typography>게시된 공지가 없습니다.</Typography>}
+      {query.data?.notices.length === 0 && <Paper variant="outlined" className="empty-state">
+        <Typography>게시된 공지가 없습니다.</Typography>
+      </Paper>}
       {query.data?.notices.map((notice) => (
-        <Stack key={notice.id} component="article" spacing={1} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
-          <Typography component="h2" variant="h6">{notice.title}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {notice.departmentName ?? '전사'} · {notice.authorName} · {koreanDate.format(new Date(notice.createdAt))}
-          </Typography>
-          <Divider />
-          <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{notice.body}</Typography>
-        </Stack>
+        <Paper key={notice.id} component="article" variant="outlined" className="document-panel">
+          <Stack spacing={1}>
+            <Typography component="h2" variant="h6">{notice.title}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {notice.departmentName ?? '전사'} · {notice.authorName} · {koreanDate.format(new Date(notice.createdAt))}
+            </Typography>
+            <Divider />
+            <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{notice.body}</Typography>
+          </Stack>
+        </Paper>
       ))}
     </Stack>
   );

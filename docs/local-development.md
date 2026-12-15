@@ -47,6 +47,17 @@ unset BOOTSTRAP_ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD
 
 비밀번호는 12~128자를 사용합니다. 운영 담당자 계정이 없는 DB에서만 생성 명령이 동작합니다. [로그인](http://localhost:3000/login) 후 **조직 관리**에서 부서와 계정을 생성할 수 있습니다.
 
+## 데모 예시 데이터
+
+별도 Compose 프로젝트에 가상 직원·팀장·구매 담당자 3개를 초기화했다면 [데모 예시 데이터](../db/demo-content.sql)를 추가할 수 있습니다. 아래 명령의 `groupware-ui-preview`는 대상 데모 프로젝트 이름입니다.
+
+```bash
+docker compose -p groupware-ui-preview exec -T db \
+  psql -X -v ON_ERROR_STOP=1 -U groupware -d groupware -f - < db/demo-content.sql
+```
+
+비품 구매 6건과 휴가 3건, 부서·전사 공지 3건을 추가합니다. 팀장 결재 대기와 구매 처리 대기 목록에서 이어서 체험할 수 있습니다. 승인된 휴가가 팀 일정에 표시되며, 기존 기록을 유지하고 같은 예시를 한 번만 추가합니다.
+
 ## 브라우저와 API 확인
 
 ```bash

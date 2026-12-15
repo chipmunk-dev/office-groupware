@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { PageHeading } from '../WorkspaceUi';
 import { leaveInputSchema, leaveRejectSchema } from '@groupware/contracts';
 import type { LeaveInput, LeaveAction } from '@groupware/contracts';
 import { apiRequest, errorMessage, useSession } from '../accounts/api';
@@ -49,30 +50,34 @@ export function LeaveList() {
   });
 
   return (
-    <Stack spacing={2}>
-      <Typography component="h1" variant="h4">휴가 신청</Typography>
-      <Stack direction="row" gap={1} flexWrap="wrap">
-        <Button component={Link} to="/leave/new" variant="contained">새 휴가 신청</Button>
-        <Button component={Link} to="/leave/calendar">팀 휴가 일정</Button>
-        {session.data?.user?.role === 'operator' && session.data.managementEnabled && <Button component={Link} to="/leave/balances">휴가 일수 부여</Button>}
-      </Stack>
-      <Stack direction="row" gap={1}>
-        <Button component={Link} to="/leave" variant={view ? 'text' : 'outlined'}>전체</Button>
-        <Button component={Link} to="/leave?view=mine" variant={view === 'mine' ? 'outlined' : 'text'}>내 휴가</Button>
-        {session.data?.user?.role === 'manager' && <Button component={Link} to="/leave?view=approvals"
-          variant={view === 'approvals' ? 'outlined' : 'text'}>결재 대기</Button>}
+    <Stack spacing={2.5}>
+      <PageHeading title="휴가 신청" description="휴가를 신청하고 결재 상태를 확인합니다."
+        action={<Button component={Link} to="/leave/new" variant="contained">새 휴가 신청</Button>} />
+      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}>
+        <nav className="document-filters" aria-label="휴가 목록 보기">
+          <Link to="/leave" aria-current={!view ? 'page' : undefined}>전체 신청</Link>
+          <Link to="/leave?view=mine" aria-current={view === 'mine' ? 'page' : undefined}>내 휴가</Link>
+          {session.data?.user?.role === 'manager' && <Link to="/leave?view=approvals"
+            aria-current={view === 'approvals' ? 'page' : undefined}>결재 대기</Link>}
+        </nav>
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          <Button component={Link} to="/leave/calendar">팀 휴가 일정</Button>
+          {session.data?.user?.role === 'operator' && session.data.managementEnabled && <Button component={Link} to="/leave/balances">휴가 일수 부여</Button>}
+        </Stack>
       </Stack>
       {query.isPending && <Typography role="status">휴가 목록을 불러오는 중</Typography>}
       {query.isError && <Alert severity="error">{errorMessage(query.error)}</Alert>}
-      {requests?.length === 0 && <Typography>표시할 휴가 신청이 없습니다.</Typography>}
+      {requests?.length === 0 && <Paper variant="outlined" className="empty-state">
+        <Typography>{view === 'approvals' ? '결재할 휴가 신청이 없습니다.' : '표시할 휴가 신청이 없습니다.'}</Typography>
+      </Paper>}
       {requests && requests.length > 0 && (
         <TableContainer component={Paper} variant="outlined">
           <Table aria-label="휴가 신청 목록" sx={{ minWidth: 520 }}>
             <TableHead><TableRow><TableCell>휴가 기간</TableCell><TableCell>작성자</TableCell><TableCell>일수</TableCell><TableCell>상태</TableCell></TableRow></TableHead>
             <TableBody>
               {requests.map((leave) => (
-                <TableRow key={leave.id}>
-                  <TableCell component="th" scope="row"><Button component={Link} to={`/leave/${leave.id}`}>{leave.startsOn} ~ {leave.endsOn}</Button></TableCell>
+                <TableRow key={leave.id} hover>
+                  <TableCell component="th" scope="row"><Link className="document-link" to={`/leave/${leave.id}`}>{leave.startsOn} ~ {leave.endsOn}</Link></TableCell>
                   <TableCell>{leave.authorName}</TableCell><TableCell>{leave.days}일</TableCell><TableCell>{statusText[leave.status]}</TableCell>
                 </TableRow>
               ))}

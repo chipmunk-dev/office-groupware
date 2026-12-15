@@ -12,6 +12,7 @@ import type { PurchaseAction, PurchaseDraft, PurchaseDraftInput } from '@groupwa
 import type { z } from 'zod';
 import { apiRequest, errorMessage, useSession } from '../accounts/api';
 import { emptyPurchase, PurchaseFields } from './PurchaseFields';
+import { PageHeading, PurchaseFlow } from '../WorkspaceUi';
 
 type Status = 'draft' | 'pending' | 'approved' | 'rejected';
 type Action = PurchaseAction['action'] | 'edit';
@@ -40,6 +41,7 @@ type Detail = Purchase & { history: HistoryEntry[] };
 const statusLabel: Record<Status, string> = {
   draft: '임시저장', pending: '결재 대기', approved: '승인', rejected: '반려',
 };
+const statusColor = { draft: 'default', pending: 'warning', approved: 'success', rejected: 'error' } as const;
 const actionLabel: Record<HistoryEntry['action'], string> = {
   create: '임시저장', edit: '수정', submit: '결재 요청', approve: '승인',
   reject: '반려', withdraw: '회수', complete: '구매 완료',
@@ -69,6 +71,14 @@ export function PurchaseList() {
   const session = useSession();
   const [search] = useSearchParams();
   const view = search.get('view');
+  const role = session.data?.user?.role;
+  const defaultEmpty = '아직 표시할 구매 신청이 없습니다.';
+  const filters = [
+    { view: null, label: '전체 신청', empty: defaultEmpty },
+    { view: 'mine', label: '내 신청', empty: '아직 작성한 구매 신청이 없습니다.' },
+    ...(role === 'manager' ? [{ view: 'approvals', label: '결재 대기', empty: '결재할 구매 신청이 없습니다.' }] : []),
+    ...(role === 'operator' ? [{ view: 'fulfillment', label: '구매 처리 대기', empty: '구매 처리할 신청이 없습니다.' }] : []),
+  ];
   const query = useQuery({
     queryKey: purchaseQueryKey(session.data?.user?.id),
     queryFn: ({ signal }) => apiRequest<{ purchases: Purchase[] }>('/purchases', { signal }),
@@ -82,28 +92,39 @@ export function PurchaseList() {
     return true;
   });
   return (
-    <Stack spacing={2}>
-      <Stack direction="row" flexWrap="wrap" gap={2} justifyContent="space-between">
-        <Typography variant="h4" component="h1">비품 구매</Typography>
-        <Button component={Link} to="/purchases/new" variant="contained">새 구매 신청</Button>
-      </Stack>
-      {view && <Button component={Link} to="/purchases" sx={{ alignSelf: 'start' }}>비품 구매 전체 보기</Button>}
+    <Stack spacing={2.5}>
+      <PageHeading title="비품 구매" description="신청 내역을 확인하고 결재와 실제 구매 상태를 추적합니다."
+        action={<Button component={Link} to="/purchases/new" variant="contained">새 구매 신청</Button>} />
+      <nav className="document-filters" aria-label="구매 목록 보기">
+        {filters.map((filter) => (
+          <Link key={filter.label} to={filter.view ? `/purchases?view=${filter.view}` : '/purchases'}
+            aria-current={view === filter.view ? 'page' : undefined}>{filter.label}</Link>
+        ))}
+      </nav>
       {query.isError && <Alert severity="error">{errorMessage(query.error)}</Alert>}
       {query.isPending && <Typography role="status">구매 신청 목록을 불러오는 중</Typography>}
-      {purchases?.length === 0 && <Typography>표시할 구매 신청이 없습니다.</Typography>}
+      {purchases?.length === 0 && (
+        <Paper variant="outlined" className="empty-state">
+          <Typography fontWeight={700}>{filters.find((filter) => filter.view === view)?.empty ?? defaultEmpty}</Typography>
+          {(view === null || view === 'mine') && <Button component={Link} to="/purchases/new">구매 신청서 작성</Button>}
+        </Paper>
+      )}
       {Boolean(purchases?.length) && (
         <TableContainer component={Paper} variant="outlined">
           <Table aria-label="비품 구매 목록" sx={{ minWidth: 570 }}>
             <TableHead>
-              <TableRow><TableCell>품목</TableCell><TableCell>부서 · 작성자</TableCell><TableCell>결재</TableCell><TableCell>구매</TableCell></TableRow>
+              <TableRow><TableCell>품목</TableCell><TableCell>부서 · 작성자</TableCell><TableCell>결재 상태</TableCell><TableCell>구매 상태</TableCell></TableRow>
             </TableHead>
             <TableBody>
               {purchases?.map((purchase) => (
-                <TableRow key={purchase.id}>
-                  <TableCell component="th" scope="row"><Button component={Link} to={`/purchases/${purchase.id}`}>{purchase.itemName}</Button></TableCell>
+                <TableRow key={purchase.id} hover>
+                  <TableCell component="th" scope="row"><Link className="document-link" to={`/purchases/${purchase.id}`}>{purchase.itemName}</Link></TableCell>
                   <TableCell>{purchase.departmentName} · {purchase.authorName}</TableCell>
-                  <TableCell>{statusLabel[purchase.status]}</TableCell>
-                  <TableCell>{purchase.completion ? '구매 완료' : purchase.status === 'approved' ? '처리 대기' : '—'}</TableCell>
+                  <TableCell><Chip size="small" variant="outlined" color={statusColor[purchase.status]} label={statusLabel[purchase.status]} /></TableCell>
+                  <TableCell>
+                    {purchase.completion ? <Chip size="small" color="success" variant="outlined" label="구매 완료" />
+                      : purchase.status === 'approved' ? '처리 대기' : '—'}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -149,12 +170,20 @@ function PurchaseForm({ purchase, onSaved, onCancel }: {
 export function NewPurchase() {
   const navigate = useNavigate();
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 4 } }}>
-      <Stack spacing={3}>
-        <Typography variant="h4" component="h1">비품 구매 신청</Typography>
-        <PurchaseForm onSaved={(id) => { void navigate(`/purchases/${id}`); }} />
-      </Stack>
-    </Paper>
+    <Stack spacing={2.5}>
+      <Link className="back-link" to="/purchases">← 구매 목록</Link>
+      <PageHeading title="비품 구매 신청" description="필요한 품목과 예상 비용을 작성하세요." />
+      <div className="document-layout">
+        <Paper variant="outlined" className="document-panel">
+          <PurchaseForm onSaved={(id) => { void navigate(`/purchases/${id}`); }} />
+        </Paper>
+        <Paper component="aside" variant="outlined" className="document-panel">
+          <Typography component="h2" variant="h6">제출 순서</Typography>
+          <Typography color="text.secondary" sx={{ mt: 0.75 }}>임시저장 후 문서에서 <b>결재 요청</b>을 눌러 팀장에게 보냅니다.</Typography>
+          <PurchaseFlow current={0} />
+        </Paper>
+      </div>
+    </Stack>
   );
 }
 
@@ -214,39 +243,69 @@ function PurchaseDocument({ purchase, refresh }: { purchase: Detail; refresh: ()
     }
   }
 
+  const completedThrough = purchase.status === 'approved' ? (purchase.completion ? 2 : 1)
+    : purchase.status === 'draft' ? -1 : 0;
+  const current = purchase.status === 'rejected' || purchase.completion ? undefined : completedThrough + 1;
+  const guidance = purchase.actions.includes('submit') ? '결재를 요청하면 지정된 팀장이 신청을 검토합니다.'
+    : purchase.actions.includes('approve') ? '신청 내용과 예상 비용을 확인한 뒤 승인하거나 반려하세요.'
+    : purchase.actions.includes('complete') ? '실제 구매일과 금액을 입력해 구매를 완료하세요.'
+    : undefined;
+
   return (
     <Stack spacing={3}>
-      <Button component={Link} to="/purchases" sx={{ alignSelf: 'start' }}>구매 목록</Button>
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 4 } }}>
-        <Stack spacing={2}>
-          <Typography variant="h4" component="h1">{purchase.itemName}</Typography>
-          <Stack direction="row" gap={1} flexWrap="wrap">
-            <Chip label={statusLabel[purchase.status]} />
-            {purchase.status === 'approved' && <Chip color={purchase.completion ? 'success' : 'default'}
+      <Link className="back-link" to="/purchases">← 구매 목록</Link>
+      <PageHeading title={purchase.itemName} description={`구매 문서 #${purchase.id} · ${purchase.departmentName} · ${purchase.authorName}`} />
+      <div className="document-layout">
+        <Paper variant="outlined" className="document-panel">
+          <Stack spacing={2}>
+            <Typography component="h2" variant="h6">신청 내용</Typography>
+            <dl className="document-facts">
+              <div><dt>수량</dt><dd>{purchase.quantity}개</dd></div>
+              <div><dt>예상 단가</dt><dd>{won.format(purchase.estimatedUnitPrice)}</dd></div>
+              <div><dt>예상 합계</dt><dd>{won.format(purchase.quantity * purchase.estimatedUnitPrice)}</dd></div>
+              <div><dt>필요일</dt><dd>{purchase.neededOn}</dd></div>
+            </dl>
+            <div className="document-reason">
+              <Typography component="h3" variant="subtitle2">구매 사유</Typography>
+              <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{purchase.reason}</Typography>
+            </div>
+            {purchase.completion && <Alert severity="success">
+              실제 구매 {purchase.completion.purchasedOn} · {won.format(purchase.completion.actualAmount)} · {purchase.completion.completedByName}
+            </Alert>}
+            {action.isError && <Alert severity="error" action={<Button onClick={refresh}>다시 불러오기</Button>}>{errorMessage(action.error)}</Alert>}
+            {!form && purchase.actions.length > 0 && (
+              <Stack spacing={1.25} className="document-actions">
+                {guidance && <Typography color="text.secondary" variant="body2">{guidance}</Typography>}
+                <Stack direction="row" gap={1} flexWrap="wrap">
+                  {purchase.actions.map((name) => <Button key={name} disabled={action.isPending}
+                    variant={name === 'submit' || name === 'approve' || name === 'complete' ? 'contained' : 'outlined'}
+                    color={name === 'reject' ? 'error' : 'primary'}
+                    onClick={() => selectAction(name)}>{actionLabel[name]}</Button>)}
+                </Stack>
+              </Stack>
+            )}
+            {form === 'edit' && <PurchaseForm purchase={purchase} onSaved={() => { setForm(undefined); refresh(); }} onCancel={() => setForm(undefined)} />}
+            {form === 'reject' && <RejectForm busy={action.isPending}
+              onSubmit={(reason) => action.mutate({ action: 'reject', version: purchase.version, reason })} />}
+            {form === 'complete' && <CompletionForm busy={action.isPending}
+              onSubmit={(data) => action.mutate({ action: 'complete', version: purchase.version, ...data })} />}
+            {(form === 'reject' || form === 'complete') && <Button sx={{ alignSelf: 'start' }} disabled={action.isPending} onClick={() => setForm(undefined)}>취소</Button>}
+          </Stack>
+        </Paper>
+        <Paper component="aside" variant="outlined" className="document-panel document-status">
+          <Typography component="h2" variant="h6">진행 상태</Typography>
+          <Stack direction="row" gap={0.75} flexWrap="wrap" sx={{ my: 1.25 }}>
+            <Chip size="small" variant="outlined" color={statusColor[purchase.status]} label={statusLabel[purchase.status]} />
+            {purchase.status === 'approved' && <Chip size="small" variant="outlined" color={purchase.completion ? 'success' : 'warning'}
               label={purchase.completion ? '구매 완료' : '구매 처리 대기'} />}
           </Stack>
-          <Typography>{purchase.departmentName} · {purchase.authorName}{purchase.approverName && ` · 결재자 ${purchase.approverName}`}</Typography>
-          <Typography>수량 {purchase.quantity}개 · 예상 단가 {won.format(purchase.estimatedUnitPrice)} · 필요일 {purchase.neededOn}</Typography>
-          <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{purchase.reason}</Typography>
-          {purchase.completion && <Alert severity="success">
-            구매 {purchase.completion.purchasedOn} · {won.format(purchase.completion.actualAmount)} · {purchase.completion.completedByName}
-          </Alert>}
-          {action.isError && <Alert severity="error" action={<Button onClick={refresh}>다시 불러오기</Button>}>{errorMessage(action.error)}</Alert>}
-          {!form && <Stack direction="row" gap={1} flexWrap="wrap">
-            {purchase.actions.map((name) => <Button key={name} variant="outlined" disabled={action.isPending}
-              onClick={() => selectAction(name)}>{actionLabel[name]}</Button>)}
-          </Stack>}
-          {form === 'edit' && <PurchaseForm purchase={purchase} onSaved={() => { setForm(undefined); refresh(); }} onCancel={() => setForm(undefined)} />}
-          {form === 'reject' && <RejectForm busy={action.isPending}
-            onSubmit={(reason) => action.mutate({ action: 'reject', version: purchase.version, reason })} />}
-          {form === 'complete' && <CompletionForm busy={action.isPending}
-            onSubmit={(data) => action.mutate({ action: 'complete', version: purchase.version, ...data })} />}
-          {(form === 'reject' || form === 'complete') && <Button sx={{ alignSelf: 'start' }} disabled={action.isPending} onClick={() => setForm(undefined)}>취소</Button>}
-        </Stack>
-      </Paper>
+          {purchase.approverName && <Typography color="text.secondary" variant="body2">결재자 {purchase.approverName}</Typography>}
+          <PurchaseFlow current={current} completedThrough={completedThrough} />
+        </Paper>
+      </div>
       <Stack spacing={1}>
         <Typography variant="h6" component="h2">처리 이력</Typography>
-        <TableContainer component={Paper} variant="outlined">
+        <TableContainer component={Paper} variant="outlined" className="document-history">
           <Table aria-label="처리 이력">
             <TableHead><TableRow><TableCell>처리</TableCell><TableCell>처리자</TableCell><TableCell>시각 (한국)</TableCell><TableCell>변경</TableCell></TableRow></TableHead>
             <TableBody>

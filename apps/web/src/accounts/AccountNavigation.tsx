@@ -1,9 +1,25 @@
 import type { ReactNode } from 'react';
 import type { Role } from '@groupware/contracts';
-import { Alert, Button, Stack, Typography } from '@mui/material';
+import { Alert, Button, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, useNavigate } from 'react-router';
 import { apiRequest, errorMessage, roleLabels, sessionKey, useSession } from './api';
+
+const mainLinks = [
+  { to: '/', label: '홈', icon: 'home' },
+  { to: '/purchases', label: '비품 구매', icon: 'document' },
+  { to: '/leave', label: '휴가', icon: 'calendar' },
+  { to: '/notices', label: '공지', icon: 'notice' },
+];
+
+function Brand() {
+  return (
+    <Link to="/" className="workspace-brand">
+      <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+      <span>사내 그룹웨어</span>
+    </Link>
+  );
+}
 
 export function AccountNavigation() {
   const session = useSession();
@@ -20,22 +36,48 @@ export function AccountNavigation() {
   });
 
   const user = session.data?.user;
+  if (!user) {
+    return (
+      <header className="public-header">
+        <nav className="public-nav" aria-label="주 메뉴">
+          <Brand />
+          {!session.isPending && <Button component={Link} to="/login" variant="outlined">로그인</Button>}
+        </nav>
+      </header>
+    );
+  }
+
+  const links = [
+    ...mainLinks,
+    ...(user.role === 'manager' ? [{ to: '/team', label: '내 부서', icon: 'people' }] : []),
+    ...(user.role === 'operator' && session.data?.managementEnabled
+      ? [{ to: '/organization', label: '조직 관리', icon: 'people' }] : []),
+  ];
+  const roleLabel = user.role === 'operator' && session.data?.demoLoginEnabled ? '구매 담당자' : roleLabels[user.role];
+
   return (
-    <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.5} sx={{ width: '100%', py: 1 }}>
-      <Button component={Link} to="/">홈</Button>
-      {user && <Button component={Link} to="/purchases">비품 구매</Button>}
-      {user && <Button component={Link} to="/leave" color="primary">휴가</Button>}
-      {user && <Button component={Link} to="/notices" color="primary">공지</Button>}
-      {user?.role === 'manager' && <Button component={Link} to="/team">내 부서</Button>}
-      {user?.role === 'operator' && session.data?.managementEnabled && <Button component={Link} to="/organization">조직 관리</Button>}
-      {user && <Typography color="text.secondary" variant="body2" sx={{ ml: 'auto', px: 1 }}>{user.name} · {roleLabels[user.role]}</Typography>}
-      {user ? (
-        <Button onClick={() => logout.mutate()} disabled={logout.isPending}>로그아웃</Button>
-      ) : (
-        <Button component={Link} to="/login" sx={{ ml: 'auto' }}>로그인</Button>
-      )}
-      {logout.isError && <Alert severity="error" sx={{ width: '100%' }}>{errorMessage(logout.error)}</Alert>}
-    </Stack>
+    <aside className="workspace-sidebar">
+      <Brand />
+      <nav className="sidebar-links" aria-label="주 메뉴">
+        {links.map(({ to, label, icon }) => (
+          <NavLink key={to} to={to} end={to === '/'}>
+            <span aria-hidden="true" className={`nav-icon icon-${icon}`} />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="sidebar-account">
+        <div className="account-person">
+          <span className="account-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
+          <div>
+            <strong>{user.name}</strong>
+            <span>{roleLabel}</span>
+          </div>
+        </div>
+        <Button className="logout-button" onClick={() => logout.mutate()} disabled={logout.isPending}>로그아웃</Button>
+      </div>
+      {logout.isError && <Alert className="sidebar-error" severity="error">{errorMessage(logout.error)}</Alert>}
+    </aside>
   );
 }
 

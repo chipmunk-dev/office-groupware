@@ -108,6 +108,18 @@ try {
 }
 NODE
 
+for attempt in 1 2; do
+  run_release_compose exec -T db psql -X -q -v ON_ERROR_STOP=1 -U groupware -d groupware_demo -f - < db/demo-content.sql
+done
+test "$(release_sql groupware_demo "SELECT count(*) FROM approval_events WHERE changes->>'demoBatch' = 'office-demo-v1'")" = 9
+test "$(release_sql groupware_demo 'SELECT count(*) FROM notices')" = 3
+test "$(release_sql groupware_demo "SELECT days FROM leave_balances b JOIN employees e ON b.employee_id = e.id WHERE e.role = 'employee'")" = 13
+if run_release_compose exec -T db psql -X -q -v ON_ERROR_STOP=1 -U groupware -d groupware_upgrade -f - < db/demo-content.sql >/dev/null 2>&1; then
+  printf '%s\n' 'Sample seed accepted a normal workspace' >&2
+  exit 1
+fi
+printf 'Demo samples passed count, balance, repeat run, and non-demo guard checks\n'
+
 start_release_app previous -e LOCAL_HTTP=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_upgrade" "$previous_image"
 start_release_app candidate -e LOCAL_HTTP=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_upgrade" "$candidate_image"
 start_release_app demo -e TRUST_PROXY=1 -e DEMO_MODE=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_demo" "$candidate_image"

@@ -11,7 +11,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호').fill(password);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '사내 그룹웨어' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '내 업무' })).toBeVisible();
 }
 
 test('운영 담당자가 조직과 계정을 구성하고 직원의 로그인 중 계정을 비활성화한다', async ({ page, browser, baseURL }) => {
