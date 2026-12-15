@@ -41,7 +41,7 @@ bash tests/release/verify-release.sh
 
 초기 운영 계정 생성, Compose 설정 및 테스트 재현 방법은 [로컬 실행 및 검증](docs/local-development.md)에 있습니다. 역할별 권한과 조직 ERD는 [로그인과 조직 권한](docs/organization-and-access.md)에, 결재 상태도와 API·데모 절차는 [비품 구매와 전자결재](docs/purchase-approvals.md)에 있습니다. [휴가·내 업무·공지](docs/leave-work-and-notices.md)에서 잔액 차감과 취소 규칙, 공개 범위를 확인할 수 있습니다.
 
-배포 설정과 복구 절차는 [Render 배포와 복구](docs/deployment-and-recovery.md)에, GitHub Wiki에 게시할 원본은 [Wiki 초안](docs/wiki/Home.md)에 있습니다.
+무료 웹 서비스와 Neon DB의 배포·복구 절차는 [Render와 Neon 배포 가이드](docs/deployment-and-recovery.md)에, GitHub Wiki에 게시할 원본은 [Wiki 초안](docs/wiki/Home.md)에 있습니다.
 
 ## 저장소 구성
 

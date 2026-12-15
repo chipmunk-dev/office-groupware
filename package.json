@@ -15,6 +15,7 @@
     "build": "npm run typecheck && npm run build --workspace @groupware/web",
     "typecheck": "tsc -b",
     "db:migrate": "node-pg-migrate up --migrations-dir db/migrations",
+    "db:prepare-neon-demo": "node apps/api/dist/bootstrap-neon-demo.js",
     "db:seed-demo": "node apps/api/dist/seed-demo.js",
     "db:bootstrap-admin": "node apps/api/dist/bootstrap-admin.js",
     "test:unit": "npm run build:contracts && npm run test:unit --workspace @groupware/api",

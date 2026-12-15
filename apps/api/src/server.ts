@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
+import { checkDemoAccounts } from './demo-data.js';
 import { createApp } from './app.js';
 import { createSessionStore } from './accounts/session.js';
 
@@ -13,10 +14,11 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535.');
 }
 
+const demoMode = process.env.DEMO_MODE === 'true';
 const pool = new Pool({
   connectionString,
-  connectionTimeoutMillis: 2000,
-  query_timeout: 2000,
+  connectionTimeoutMillis: demoMode ? 8000 : 2000,
+  query_timeout: demoMode ? 8000 : 2000,
 });
 
 pool.on('error', (error) => {
@@ -30,10 +32,22 @@ if (!sessionSecret || Buffer.byteLength(sessionSecret) < 32) {
   throw new Error('SESSION_SECRET must be at least 32 bytes.');
 }
 
+if (demoMode) {
+  try {
+    if (!(await checkDemoAccounts(pool))) {
+      throw new Error('데모 계정 초기화가 필요합니다.');
+    }
+  } catch (error) {
+    await pool.end();
+    console.error('데모 DB 시작 검사 실패:', error instanceof Error ? error.message : '확인할 수 없는 오류');
+    process.exit(1);
+  }
+}
+
 const sessionStore = createSessionStore(pool);
 const server = createApp(pool, webDist, {
   localHttp,
-  demoMode: process.env.DEMO_MODE === 'true',
+  demoMode,
   trustProxy: process.env.TRUST_PROXY === '1',
   sessionSecret,
   sessionStore,

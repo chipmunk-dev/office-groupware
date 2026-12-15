@@ -50,7 +50,6 @@ COPY packages/contracts/package.json packages/contracts/package.json
 COPY --from=build /app/packages/contracts/dist ./packages/contracts/dist
 COPY db/migrations/ db/migrations/
 
-RUN install -d -m 0700 -o node -g node /home/node/.ssh
 USER node
 EXPOSE 3000
 CMD ["node", "apps/api/dist/server.js"]

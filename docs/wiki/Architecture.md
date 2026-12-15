@@ -2,10 +2,10 @@
 
 ```mermaid
 flowchart LR
-  Browser["브라우저 · React"] -->|HTTPS · 동일 출처| Express["Render 웹 서비스 · Express"]
+  Browser["브라우저 · React"] -->|HTTPS · 동일 출처| Express["Render 무료 웹 · Express"]
   Express -->|React 정적 파일| Browser
-  Express -->|"pg · 업무 데이터 및 세션"| DB[("Render PostgreSQL 18")]
-  Migrate["배포 전 node-pg-migrate"] --> DB
+  Express -->|"pg · 업무 데이터 및 세션"| DB[("Neon PostgreSQL 18")]
+  Migrate["로컬 Docker · DB 준비"] --> DB
   CI["GitHub Actions"] -->|"빌드 · API · 브라우저 테스트"| Express
 ```
 

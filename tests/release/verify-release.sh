@@ -62,12 +62,31 @@ test "$(release_sql groupware 'SELECT name FROM pgmigrations ORDER BY id')" =   
 printf 'Fresh and upgraded database migrations agree, existing department preserved\n'
 
 run_release_compose run --no-deps --rm -T   -e DATABASE_URL="$database_url/groupware_upgrade"   -e BOOTSTRAP_ADMIN_EMAIL="$bootstrap_email" -e BOOTSTRAP_ADMIN_PASSWORD="$bootstrap_password"   migrate npm run db:bootstrap-admin
-run_release_compose run --no-deps --rm -T -e DEMO_MODE=true   -e DEMO_SEED_PASSWORD="$bootstrap_password" migrate npm run db:seed-demo
-run_release_compose run --no-deps --rm -T -e DEMO_MODE=true   -e DEMO_SEED_PASSWORD="$bootstrap_password" migrate npm run db:seed-demo
+release_sql postgres 'CREATE DATABASE groupware_demo'
+start_release_app unprepared -e DEMO_MODE=true -e SESSION_SECRET="$session_secret" \
+  -e DATABASE_URL="$database_url/groupware_demo" "$candidate_image"
+test "$(timeout 25 docker container wait "$COMPOSE_PROJECT_NAME-unprepared")" = 1
+printf 'Demo runtime refused an unprepared database\n'
+
+# Exercise the same schema and seeding implementation as the Neon initializer.
+docker run --rm --interactive --network "$network" \
+  -e DATABASE_URL="$database_url/groupware_demo" -e OTHER_DATABASE_URL="$database_url/groupware_upgrade" \
+  -e DEMO_SEED_PASSWORD="$bootstrap_password" "$candidate_image" node --input-type=module - <<'NODE'
+import assert from 'node:assert/strict';
+import { prepareDemoDatabase } from './apps/api/dist/prepare-demo-db.js';
+
+const { DATABASE_URL, OTHER_DATABASE_URL, DEMO_SEED_PASSWORD } = process.env;
+await assert.rejects(prepareDemoDatabase(OTHER_DATABASE_URL, DEMO_SEED_PASSWORD), /groupware_demo/);
+const prepared = await prepareDemoDatabase(DATABASE_URL, DEMO_SEED_PASSWORD);
+assert.ok(prepared.applied > 0);
+assert.equal(prepared.seeded, true);
+assert.deepEqual(await prepareDemoDatabase(DATABASE_URL, DEMO_SEED_PASSWORD), { applied: 0, seeded: false });
+console.log('Demo database preparation passed on empty and already initialized databases');
+NODE
 
 start_release_app previous -e LOCAL_HTTP=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_upgrade" "$previous_image"
 start_release_app candidate -e LOCAL_HTTP=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_upgrade" "$candidate_image"
-start_release_app demo -e TRUST_PROXY=1 -e DEMO_MODE=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware" "$candidate_image"
+start_release_app demo -e TRUST_PROXY=1 -e DEMO_MODE=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_demo" "$candidate_image"
 
 docker run --rm --interactive --network "$network" "$candidate_image" node --input-type=module - \
   "http://$COMPOSE_PROJECT_NAME-previous:3000" "http://$COMPOSE_PROJECT_NAME-candidate:3000" \

@@ -1,4 +1,4 @@
-# Review plan and costs before applying this Blueprint.
+# Initialize the dedicated Neon demo database before applying this Blueprint.
 previews:
   generation: "off"
 
@@ -8,17 +8,14 @@ services:
     runtime: docker
     branch: main
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
     autoDeployTrigger: "off"
     healthCheckPath: /healthz
-    preDeployCommand: npm run db:migrate
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: office-groupware-db
-          property: connectionString
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: TRUST_PROXY
@@ -27,13 +24,3 @@ services:
         value: "true"
       - key: PORT
         value: "10000"
-
-databases:
-  - name: office-groupware-db
-    databaseName: groupware
-    user: groupware
-    region: singapore
-    plan: 0.1c-256mb
-    diskSizeGB: 1
-    postgresMajorVersion: "18"
-    ipAllowList: []

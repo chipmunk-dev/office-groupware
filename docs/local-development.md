@@ -180,3 +180,15 @@ unset COMPOSE_PROJECT_NAME APP_PORT
 | CI와 Render 설정 검사 | `actionlint`와 Render 공식 JSON Schema 검증 통과 |
 
 5단계 로컬 검증은 Render 인스턴스를 만들지 않고 실행했습니다. GitHub 호스팅 실행 결과는 워크플로를 커밋하고 푸시한 뒤 확인할 수 있습니다. 배포와 복구 절차는 [Render 배포와 복구](deployment-and-recovery.md)를 참고하세요.
+
+## 6단계 전 무료 배포 후보 검증
+
+기존 유료 Render 구성에서 무료 웹 서비스와 외부 Neon DB를 사용하는 구성으로 변경했습니다. Render의 배포 전 명령과 Shell 없이 [무료 배포 가이드](deployment-and-recovery.md)의 로컬 준비 스크립트로 스키마와 데모 계정을 만듭니다.
+
+| 명령 또는 검사 | 결과 |
+| --- | --- |
+| Render 공식 JSON Schema | `render.yaml` 검증 통과. 무료 웹 서비스 1개, Render DB 생성 없음, `DATABASE_URL` 별도 입력 확인 |
+| `bash tests/release/verify-release.sh` | 데모 초기화 전 기동 거부, 잘못된 DB 대상 거부, 새 DB 초기화와 재실행 통과. 이전 앱 호환, 데모 구매, 백업·복구 재검증 통과 |
+| `bash tests/e2e/verify-accounts.sh` | 실제 Docker Compose에서 Vitest 10건, Supertest 11건, Playwright 6건 통과 |
+
+이번 검사에서는 Neon과 Render 리소스를 생성하지 않았습니다. 실제 Neon TLS 연결, Render 첫 접속과 재배포 데이터 보존은 공개 배포 단계에서 검증합니다.
