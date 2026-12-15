@@ -10,13 +10,13 @@ run_accounts_compose() {
   docker compose "$@"
 }
 
-stop_accounts_services() {
-  run_accounts_compose stop app db || true
+cleanup_accounts_containers() {
+  run_accounts_compose down
 }
 
 printf '검증 프로젝트 %s\n' "$COMPOSE_PROJECT_NAME"
 run_accounts_compose config --quiet
-trap stop_accounts_services EXIT
+trap cleanup_accounts_containers EXIT
 run_accounts_compose up --build --wait --wait-timeout 120 db migrate app
 run_accounts_compose logs migrate
 export BOOTSTRAP_ADMIN_EMAIL='operator@example.test'

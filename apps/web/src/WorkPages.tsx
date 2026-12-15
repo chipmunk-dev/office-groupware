@@ -65,7 +65,7 @@ export function Notices() {
   return (
     <Stack spacing={3}>
       <Typography component="h1" variant="h4">공지</Typography>
-      {session.data?.user?.role === 'operator' && <NoticeForm refresh={() => { void queryClient.invalidateQueries({ queryKey }); }} />}
+      {session.data?.user?.role === 'operator' && session.data.managementEnabled && <NoticeForm refresh={() => { void queryClient.invalidateQueries({ queryKey }); }} />}
       {query.isPending && <Typography role="status">공지를 불러오는 중</Typography>}
       {query.isError && <Alert severity="error">{errorMessage(query.error)}</Alert>}
       {query.data?.notices.length === 0 && <Typography>게시된 공지가 없습니다.</Typography>}

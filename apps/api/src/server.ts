@@ -33,6 +33,7 @@ if (!sessionSecret || Buffer.byteLength(sessionSecret) < 32) {
 const sessionStore = createSessionStore(pool);
 const server = createApp(pool, webDist, {
   localHttp,
+  demoMode: process.env.DEMO_MODE === 'true',
   trustProxy: process.env.TRUST_PROXY === '1',
   sessionSecret,
   sessionStore,

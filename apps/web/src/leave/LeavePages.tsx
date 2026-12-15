@@ -54,7 +54,7 @@ export function LeaveList() {
       <Stack direction="row" gap={1} flexWrap="wrap">
         <Button component={Link} to="/leave/new" variant="contained">새 휴가 신청</Button>
         <Button component={Link} to="/leave/calendar">팀 휴가 일정</Button>
-        {session.data?.user?.role === 'operator' && <Button component={Link} to="/leave/balances">휴가 일수 부여</Button>}
+        {session.data?.user?.role === 'operator' && session.data.managementEnabled && <Button component={Link} to="/leave/balances">휴가 일수 부여</Button>}
       </Stack>
       <Stack direction="row" gap={1}>
         <Button component={Link} to="/leave" variant={view ? 'text' : 'outlined'}>전체</Button>

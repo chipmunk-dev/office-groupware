@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+previous_ref="${RELEASE_PREVIOUS_REF:-a9d46a8e2f92c7a48844ddd9e123b44d56781a60}"
+previous_commit=$(git rev-parse --verify "$previous_ref^{commit}")
+
+export COMPOSE_PROJECT_NAME="groupware-release-$(date +%s)-$$"
+# This database is internal to the verification network.
+export POSTGRES_PASSWORD=release_verify_only
+network="${COMPOSE_PROJECT_NAME}_default"
+candidate_image="${COMPOSE_PROJECT_NAME}-app"
+previous_image="${COMPOSE_PROJECT_NAME}-previous"
+containers=()
+database_url="postgresql://groupware:$POSTGRES_PASSWORD@db:5432"
+session_secret='release-test-only-shared-secret-for-compatibility'
+bootstrap_email='release-operator@example.test'
+bootstrap_password='release-verification-test-password'
+
+run_release_compose() {
+  docker compose "$@"
+}
+
+release_sql() {
+  run_release_compose exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U groupware -d "$1" -c "$2"
+}
+
+cleanup_release_containers() {
+  if (("${#containers[@]}" > 0)); then
+    docker container stop "${containers[@]}" >/dev/null || true
+    docker container rm "${containers[@]}" >/dev/null || true
+  fi
+  run_release_compose down
+}
+
+start_release_app() {
+  local name="$COMPOSE_PROJECT_NAME-$1"
+  shift
+  docker run --detach --name "$name" --network "$network" "$@" >/dev/null
+  containers+=("$name")
+}
+
+printf 'Release verification project %s, previous server %s\n' "$COMPOSE_PROJECT_NAME" "$previous_commit"
+trap cleanup_release_containers EXIT
+run_release_compose config --quiet
+run_release_compose build --no-cache app
+git archive --format=tar "$previous_commit" | docker build --target runtime --tag "$previous_image" -
+run_release_compose up --wait --wait-timeout 90 db
+
+# Fresh database, followed by an idempotent migration run.
+run_release_compose run --no-deps --rm -T migrate
+run_release_compose run --no-deps --rm -T migrate
+release_sql groupware "SELECT name FROM pgmigrations ORDER BY id"
+
+# Simulate data written before the accounts, purchase and leave migrations.
+release_sql postgres 'CREATE DATABASE groupware_upgrade'
+run_release_compose run --no-deps --rm -T -e DATABASE_URL="$database_url/groupware_upgrade"   migrate npm exec -- node-pg-migrate up 1 --migrations-dir db/migrations
+release_sql groupware_upgrade "INSERT INTO departments (name) VALUES ('Release baseline department')"
+run_release_compose run --no-deps --rm -T -e DATABASE_URL="$database_url/groupware_upgrade" migrate
+test "$(release_sql groupware_upgrade "SELECT name FROM departments WHERE name = 'Release baseline department'")" = 'Release baseline department'
+test "$(release_sql groupware 'SELECT name FROM pgmigrations ORDER BY id')" =   "$(release_sql groupware_upgrade 'SELECT name FROM pgmigrations ORDER BY id')"
+printf 'Fresh and upgraded database migrations agree, existing department preserved\n'
+
+run_release_compose run --no-deps --rm -T   -e DATABASE_URL="$database_url/groupware_upgrade"   -e BOOTSTRAP_ADMIN_EMAIL="$bootstrap_email" -e BOOTSTRAP_ADMIN_PASSWORD="$bootstrap_password"   migrate npm run db:bootstrap-admin
+run_release_compose run --no-deps --rm -T -e DEMO_MODE=true   -e DEMO_SEED_PASSWORD="$bootstrap_password" migrate npm run db:seed-demo
+run_release_compose run --no-deps --rm -T -e DEMO_MODE=true   -e DEMO_SEED_PASSWORD="$bootstrap_password" migrate npm run db:seed-demo
+
+start_release_app previous -e LOCAL_HTTP=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_upgrade" "$previous_image"
+start_release_app candidate -e LOCAL_HTTP=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware_upgrade" "$candidate_image"
+start_release_app demo -e TRUST_PROXY=1 -e DEMO_MODE=true   -e SESSION_SECRET="$session_secret" -e DATABASE_URL="$database_url/groupware" "$candidate_image"
+
+docker run --rm --interactive --network "$network" "$candidate_image" node --input-type=module - \
+  "http://$COMPOSE_PROJECT_NAME-previous:3000" "http://$COMPOSE_PROJECT_NAME-candidate:3000" \
+  "http://$COMPOSE_PROJECT_NAME-demo:3000" "$bootstrap_email" "$bootstrap_password" < tests/release/verify-runtime.mjs
+
+release_sql postgres 'CREATE DATABASE groupware_restore'
+run_release_compose exec -T db pg_dump -U groupware -d groupware_upgrade -Fc |
+  run_release_compose exec -T db pg_restore -U groupware -d groupware_restore --exit-on-error
+test "$(release_sql groupware_restore 'SELECT name FROM pgmigrations ORDER BY id')" =   "$(release_sql groupware_upgrade 'SELECT name FROM pgmigrations ORDER BY id')"
+test "$(release_sql groupware_restore "SELECT p.quantity FROM purchase_requests p WHERE p.item_name = 'Release verification monitor'")" = 2
+printf 'Logical backup restored to a separate database, migration history and purchase preserved\n'

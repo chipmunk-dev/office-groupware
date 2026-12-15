@@ -3,10 +3,11 @@ import type { Pool } from 'pg';
 import { noticeSchema } from '@groupware/contracts';
 import { requireAccount, verifyCsrf } from './accounts/session.js';
 import { lockActor } from './approvals/workflow.js';
+import { requireManagement } from './demo-mode.js';
 import { HttpError, parseRequest } from './http-error.js';
 import { withTransaction } from './transaction.js';
 
-export function createWorkRouter(pool: Pool) {
+export function createWorkRouter(pool: Pool, demoMode: boolean) {
   const router = Router();
 
   router.get('/work', async (request, response) => {
@@ -39,7 +40,7 @@ export function createWorkRouter(pool: Pool) {
     response.json({ notices });
   });
 
-  router.post('/notices', verifyCsrf, async (request, response) => {
+  router.post('/notices', requireManagement(demoMode), verifyCsrf, async (request, response) => {
     const identity = requireAccount(request, 'operator');
     const input = parseRequest(noticeSchema, request.body);
     const id = await withTransaction(pool, async (client) => {

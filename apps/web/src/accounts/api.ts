@@ -9,7 +9,7 @@ export type Account = {
   role: Role;
 };
 
-export type AuthSession = { user: Account | null; csrfToken: string };
+export type AuthSession = { user: Account | null; csrfToken: string; managementEnabled: boolean };
 export type Department = { id: number; name: string };
 export type Employee = Account & { active: boolean; canPurchase: boolean };
 export type Team = { department: Department; members: Pick<Account, 'id' | 'name' | 'role'>[] };

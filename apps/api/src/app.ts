@@ -10,10 +10,12 @@ import { loadAccount, sessionMiddleware } from './accounts/session.js';
 import { createPurchaseRouter } from './purchases/purchase-router.js';
 import { createLeaveRouter } from './leave/leave-router.js';
 import { createWorkRouter } from './work-router.js';
+import { requireManagement } from './demo-mode.js';
 import { apiErrorHandler } from './http-error.js';
 
 type AppOptions = {
   localHttp?: boolean;
+  demoMode?: boolean;
   trustProxy?: boolean;
   sessionSecret: string;
   sessionStore: session.Store;
@@ -21,7 +23,7 @@ type AppOptions = {
 
 export function createApp(pool: Pool, webDist: string, options: AppOptions) {
   const app = express();
-  const { localHttp = false } = options;
+  const { localHttp = false, demoMode = false } = options;
   if (options.trustProxy) app.set('trust proxy', 1);
   app.use(helmet({
     contentSecurityPolicy: {
@@ -50,11 +52,11 @@ export function createApp(pool: Pool, webDist: string, options: AppOptions) {
   api.use(sessionMiddleware(options.sessionStore, options.sessionSecret, localHttp));
   api.use(loadAccount(pool));
   api.use(express.json({ limit: '16kb' }));
-  api.use(createAuthRouter(pool, localHttp));
-  api.use(createWorkRouter(pool));
-  api.use('/leave', createLeaveRouter(pool));
+  api.use(createAuthRouter(pool, localHttp, demoMode));
+  api.use(createWorkRouter(pool, demoMode));
+  api.use('/leave', createLeaveRouter(pool, demoMode));
   api.use('/purchases', createPurchaseRouter(pool));
-  api.use('/operator', createOrganizationRouter(pool));
+  api.use('/operator', requireManagement(demoMode), createOrganizationRouter(pool));
   app.use('/api', api);
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: { code: 'NOT_FOUND', message: 'API 경로를 찾을 수 없습니다.' } });

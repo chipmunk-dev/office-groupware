@@ -77,14 +77,14 @@ export function App() {
             <Route index element={<Home />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/team" element={<RequireAccount role="manager"><TeamPage /></RequireAccount>} />
-            <Route path="/organization" element={<RequireAccount role="operator"><OrganizationPage /></RequireAccount>} />
+            <Route path="/organization" element={<RequireAccount role="operator" management><OrganizationPage /></RequireAccount>} />
             <Route path="/purchases" element={<RequireAccount><PurchaseList /></RequireAccount>} />
             <Route path="/purchases/new" element={<RequireAccount><NewPurchase /></RequireAccount>} />
             <Route path="/purchases/:id" element={<RequireAccount><PurchaseDetail /></RequireAccount>} />
             <Route path="/leave" element={<RequireAccount><LeaveList /></RequireAccount>} />
             <Route path="/leave/new" element={<RequireAccount><NewLeave /></RequireAccount>} />
             <Route path="/leave/calendar" element={<RequireAccount><LeaveCalendar /></RequireAccount>} />
-            <Route path="/leave/balances" element={<RequireAccount role="operator"><LeaveBalances /></RequireAccount>} />
+            <Route path="/leave/balances" element={<RequireAccount role="operator" management><LeaveBalances /></RequireAccount>} />
             <Route path="/leave/:id" element={<RequireAccount><LeaveDetail /></RequireAccount>} />
             <Route path="/notices" element={<RequireAccount><Notices /></RequireAccount>} />
             <Route path={purchasePreviewPath} element={<PurchasePreview />} />

@@ -11,13 +11,14 @@ import type { Account } from './session.js';
 
 type LoginAccount = Account & { passwordHash: string };
 
-export function createAuthRouter(pool: Pool, localHttp: boolean) {
+export function createAuthRouter(pool: Pool, localHttp: boolean, demoMode: boolean) {
   const router = Router();
 
   router.get('/auth/session', (request, response) => {
     response.json({
       user: request.account ? accountView(request.account) : null,
       csrfToken: getCsrfToken(request),
+      managementEnabled: !demoMode,
     });
   });
 
@@ -37,7 +38,7 @@ export function createAuthRouter(pool: Pool, localHttp: boolean) {
     request.session.account = { id: account.id, sessionVersion: account.sessionVersion };
     const csrfToken = getCsrfToken(request);
     await saveSession(request);
-    response.json({ user: accountView(account), csrfToken });
+    response.json({ user: accountView(account), csrfToken, managementEnabled: !demoMode });
   });
 
   router.post('/auth/logout', verifyCsrf, async (request, response) => {

@@ -71,7 +71,7 @@ docker compose run --rm --build e2e
 bash tests/e2e/verify-accounts.sh
 ```
 
-고유한 Compose 프로젝트를 만들고 검증용 운영 계정을 생성한 뒤 Vitest, 실제 PostgreSQL을 사용하는 Supertest, Playwright를 실행합니다. 브라우저에서 권한별 조직 관리와 비활성화 흐름을 확인하고, 직원의 구매 신청부터 팀장 승인과 구매 완료까지 실행합니다. 휴가 부여·승인·취소·잔액 복구, 팀 일정 및 부서 공지도 검사합니다. 기본 포트 `43122`는 `ACCOUNTS_TEST_PORT`로 변경할 수 있습니다.
+고유한 Compose 프로젝트를 만들고 검증용 운영 계정을 생성한 뒤 Vitest, 실제 PostgreSQL을 사용하는 Supertest, Playwright를 실행합니다. 브라우저에서 권한별 조직 관리와 비활성화 흐름을 확인하고, 직원의 구매 신청부터 팀장 승인과 구매 완료까지 실행합니다. 휴가 부여·승인·취소·잔액 복구, 팀 일정 및 부서 공지도 검사합니다. 기본 포트 `43122`는 `ACCOUNTS_TEST_PORT`로 변경할 수 있습니다. 검사 후 해당 프로젝트의 컨테이너와 네트워크를 정리하고 DB 볼륨과 이미지는 보존합니다.
 
 ## 빈 DB 마이그레이션 및 볼륨 보존 재현
 
@@ -167,3 +167,16 @@ unset COMPOSE_PROJECT_NAME APP_PORT
 | `npm test --workspace @groupware/e2e` | Chromium 6건 통과. 휴가 부여·신청·승인·팀 일정·취소·잔액 복구와 부서 공지 포함 |
 | `docker compose --profile test config --quiet` | Compose 설정 검사 통과 |
 | `bash tests/e2e/verify-accounts.sh` | Compose에서 API·브라우저 테스트 이미지 빌드 성공. Vitest 8건, Supertest 11건, Playwright 6건 통과. 검증 프로젝트의 앱과 DB 정상 종료 |
+
+## 5단계 검증 결과
+
+| 검사 | 결과 |
+| --- | --- |
+| `bash tests/release/verify-release.sh` | 캐시 없는 후보 이미지 빌드, 빈 DB 마이그레이션 재실행, 기존 부서 데이터가 있는 DB 업그레이드 통과 |
+| 이전 앱과 후보 앱 호환 | 4단계 커밋 `a9d46a8`과 후보 앱을 새 스키마에서 실행. 세션 이어받기와 구매 문서 생성·조회·수정 통과 |
+| 공개 데모 제한과 라우팅 | 테스트 프록시 헤더를 사용한 Secure 쿠키, 관리자 기능 차단, 데모 구매 흐름, React 화면 경로와 API JSON 404 확인 |
+| 논리 백업·복구 | 기존 DB를 별도 DB에 복원한 뒤 마이그레이션 이력과 구매 데이터 비교 통과 |
+| `bash tests/e2e/verify-accounts.sh` | Docker Compose에서 Vitest 8건, Supertest 11건, Playwright 6건 통과 |
+| CI와 Render 설정 검사 | `actionlint`와 Render 공식 JSON Schema 검증 통과 |
+
+5단계 로컬 검증은 Render 인스턴스를 만들지 않고 실행했습니다. GitHub 호스팅 실행 결과는 워크플로를 커밋하고 푸시한 뒤 확인할 수 있습니다. 배포와 복구 절차는 [Render 배포와 복구](deployment-and-recovery.md)를 참고하세요.

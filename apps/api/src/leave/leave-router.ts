@@ -6,6 +6,7 @@ import { requireAccount, verifyCsrf } from '../accounts/session.js';
 import type { Account } from '../accounts/session.js';
 import { approvalActionAllowedInState, canPerformApprovalAction, lockActor, recordEvent, resolveApprover } from '../approvals/workflow.js';
 import type { ApprovalAction, ApprovalIdentity } from '../approvals/workflow.js';
+import { assertManagementEnabled, requireManagement } from '../demo-mode.js';
 import { HttpError, parseId, parseRequest } from '../http-error.js';
 import { withTransaction } from '../transaction.js';
 import { countWeekdays, requireUpcoming, todayInSeoul } from './dates.js';
@@ -41,10 +42,10 @@ function canAct(account: Account, leave: LeaveRow, action: LeaveWork) {
   return action === 'cancel' ? account.role === 'operator' : canPerformApprovalAction(account, leave, action);
 }
 
-function actionsFor(account: Account, leave: LeaveRow) {
+function actionsFor(account: Account, leave: LeaveRow, demoMode: boolean) {
   const actions: LeaveWork[] = ['edit', 'submit', 'withdraw', 'approve', 'reject', 'cancel'];
   return actions.filter((action) => canAct(account, leave, action) && (action === 'cancel'
-    ? leave.status === 'approved' && leave.startsOn > todayInSeoul()
+    ? !demoMode && leave.status === 'approved' && leave.startsOn > todayInSeoul()
     : approvalActionAllowedInState(leave.status, action)));
 }
 
@@ -143,7 +144,7 @@ async function changeLeave(client: PoolClient, account: Account, leave: LeaveRow
   await recordEvent(client, leave.id, input.version + 1, account.id, input.action, leave.status, status, changes);
 }
 
-export function createLeaveRouter(pool: Pool) {
+export function createLeaveRouter(pool: Pool, demoMode: boolean) {
   const router = Router();
 
   router.get('/calendar', async (request, response) => {
@@ -165,7 +166,7 @@ export function createLeaveRouter(pool: Pool) {
     response.json({ month, events });
   });
 
-  router.get('/balances', async (request, response) => {
+  router.get('/balances', requireManagement(demoMode), async (request, response) => {
     requireAccount(request, 'operator');
     const { rows: employees } = await pool.query(
       `SELECT e.id, e.name, e.email, d.name AS "departmentName", COALESCE(l.days, 0) AS days
@@ -175,7 +176,7 @@ export function createLeaveRouter(pool: Pool) {
     response.json({ employees });
   });
 
-  router.post('/grants', verifyCsrf, async (request, response) => {
+  router.post('/grants', requireManagement(demoMode), verifyCsrf, async (request, response) => {
     const identity = requireAccount(request, 'operator');
     const input = parseRequest(leaveGrantSchema, request.body);
     const days = await withTransaction(pool, async (client) => {
@@ -192,7 +193,7 @@ export function createLeaveRouter(pool: Pool) {
   router.get('/', async (request, response) => {
     const account = requireAccount(request);
     const { rows } = await pool.query<LeaveRow>(`${selectLeave} WHERE ${visibility} ORDER BY d.updated_at DESC, d.id DESC`, scope(account));
-    response.json({ requests: rows.map((leave) => ({ ...leave, actions: actionsFor(account, leave) })) });
+    response.json({ requests: rows.map((leave) => ({ ...leave, actions: actionsFor(account, leave, demoMode) })) });
   });
 
   router.get('/:id', async (request, response) => {
@@ -211,7 +212,7 @@ export function createLeaveRouter(pool: Pool) {
       [...scope(account), id],
     );
     if (!leave) throw notFound();
-    response.json({ request: { ...leave, actions: actionsFor(account, leave) } });
+    response.json({ request: { ...leave, actions: actionsFor(account, leave, demoMode) } });
   });
 
   router.post('/', verifyCsrf, async (request, response) => {
@@ -255,6 +256,7 @@ export function createLeaveRouter(pool: Pool) {
     const identity = requireAccount(request);
     const id = parseId(request.params.id);
     const input = parseRequest(leaveActionSchema, request.body);
+    if (input.action === 'cancel') assertManagementEnabled(demoMode);
     await withTransaction(pool, async (client) => {
       await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       const account = await lockActor(client, identity);

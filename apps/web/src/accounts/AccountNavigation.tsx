@@ -27,7 +27,7 @@ export function AccountNavigation() {
       {user && <Button component={Link} to="/leave" color="primary">휴가</Button>}
       {user && <Button component={Link} to="/notices" color="primary">공지</Button>}
       {user?.role === 'manager' && <Button component={Link} to="/team">내 부서</Button>}
-      {user?.role === 'operator' && <Button component={Link} to="/organization">조직 관리</Button>}
+      {user?.role === 'operator' && session.data?.managementEnabled && <Button component={Link} to="/organization">조직 관리</Button>}
       {user && <Typography color="text.secondary" variant="body2" sx={{ ml: 'auto', px: 1 }}>{user.name} · {roleLabels[user.role]}</Typography>}
       {user ? (
         <Button onClick={() => logout.mutate()} disabled={logout.isPending}>로그아웃</Button>
@@ -39,11 +39,12 @@ export function AccountNavigation() {
   );
 }
 
-export function RequireAccount({ role, children }: { role?: Role; children: ReactNode }) {
+export function RequireAccount({ role, management, children }: { role?: Role; management?: boolean; children: ReactNode }) {
   const session = useSession();
   if (session.isPending) return <Typography role="status">로그인 상태를 확인하는 중</Typography>;
   if (session.isError) return <Alert severity="error">{errorMessage(session.error)}</Alert>;
   if (!session.data.user) return <Navigate to="/login" replace />;
+  if (management && !session.data.managementEnabled) return <Alert severity="info">공개 데모에서는 관리 기능을 사용할 수 없습니다.</Alert>;
   if (role && session.data.user.role !== role) return <Alert severity="error">이 화면을 볼 권한이 없습니다.</Alert>;
   return children;
 }
